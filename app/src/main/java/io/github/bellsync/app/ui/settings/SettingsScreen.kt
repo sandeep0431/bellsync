@@ -59,6 +59,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.bellsync.app.data.preferences.ThemeMode
 import io.github.bellsync.app.data.preferences.UserPreferences
+import io.github.bellsync.app.domain.timetable.TimeFormatters
 import io.github.bellsync.app.platform.alarm.AlarmScheduler
 import io.github.bellsync.app.platform.notification.NotificationHelper
 import io.github.bellsync.app.ui.components.BellSyncTopBar
@@ -195,13 +196,13 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodyLarge
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(0, 5, 10, 15).forEach { offset ->
+                            TimeFormatters.REMINDER_OFFSET_OPTIONS.forEach { offset ->
                                 FilterChip(
                                     selected = preferences.defaultReminderOffsetMinutes == offset,
                                     onClick = { onSetDefaultOffset(offset) },
                                     shape = CircleShape,
                                     label = {
-                                        Text(if (offset == 0) "At class time" else "${offset}m before")
+                                        Text(TimeFormatters.formatReminderOffset(offset))
                                     }
                                 )
                             }

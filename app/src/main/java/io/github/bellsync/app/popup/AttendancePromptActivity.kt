@@ -98,6 +98,7 @@ class AttendancePromptActivity : ComponentActivity() {
                                 occurrenceDate = occurrenceDate,
                                 status = status
                             )
+                            app.container.alarmScheduler.cancelFollowUpReminder(timetableClassId)
                             app.container.notificationHelper.cancelNotification(notificationId)
                             savedMessage = if (status == AttendanceStatus.PRESENT) {
                                 "Recorded as Present"
@@ -109,6 +110,7 @@ class AttendancePromptActivity : ComponentActivity() {
                         }
                     },
                     onDismiss = {
+                        app.container.alarmScheduler.cancelFollowUpReminder(timetableClassId)
                         app.container.notificationHelper.cancelNotification(notificationId)
                         finish()
                     }

@@ -26,4 +26,12 @@ object TimeFormatters {
 
     fun dayFullName(dayOfWeek: Int): String =
         DayOfWeek.of(dayOfWeek.coerceIn(1, 7)).getDisplayName(TextStyle.FULL, Locale.getDefault())
+
+    val REMINDER_OFFSET_OPTIONS = listOf(-5, 0, 5, 10, 15)
+
+    fun formatReminderOffset(offsetMinutes: Int): String = when {
+        offsetMinutes < 0 -> "${-offsetMinutes}m after"
+        offsetMinutes == 0 -> "At class time"
+        else -> "${offsetMinutes}m before"
+    }
 }

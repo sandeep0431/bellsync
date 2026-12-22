@@ -14,6 +14,7 @@ class BellSyncAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val classId = intent.getLongExtra(EXTRA_CLASS_ID, -1L)
         val occurrenceDate = intent.getStringExtra(EXTRA_OCCURRENCE_DATE).orEmpty()
+        val followUpCount = intent.getIntExtra(EXTRA_FOLLOW_UP_COUNT, 0)
         if (classId <= 0L || occurrenceDate.isBlank()) return
 
         val app = context.applicationContext as BellSyncApplication
@@ -30,13 +31,28 @@ class BellSyncAlarmReceiver : BroadcastReceiver() {
                     return@launch
                 }
 
-                app.container.repository.ensurePendingAttendanceRecord(classId, occurrenceDate)
+                if (followUpCount > 0) {
+                    // Stop re-prompting once the user has recorded Present or Absent.
+                    val stillPending = app.container.repository.isAttendancePending(classId, occurrenceDate)
+                    if (!stillPending) return@launch
+                } else {
+                    app.container.repository.ensurePendingAttendanceRecord(classId, occurrenceDate)
+                    app.container.alarmScheduler.scheduleClassAlarm(classItem)
+                }
+
                 app.container.notificationHelper.postAttendanceReminder(
                     classItem = classItem,
                     occurrenceDate = occurrenceDate,
                     useFullScreenPrompt = prefs.fullScreenPromptEnabled
                 )
-                app.container.alarmScheduler.scheduleClassAlarm(classItem)
+
+                if (followUpCount < MAX_FOLLOW_UPS) {
+                    app.container.alarmScheduler.scheduleFollowUpReminder(
+                        classId = classId,
+                        occurrenceDate = occurrenceDate,
+                        followUpCount = followUpCount + 1
+                    )
+                }
             } finally {
                 pendingResult.finish()
             }
@@ -46,14 +62,18 @@ class BellSyncAlarmReceiver : BroadcastReceiver() {
     companion object {
         private const val EXTRA_CLASS_ID = "extra_class_id"
         private const val EXTRA_OCCURRENCE_DATE = "extra_occurrence_date"
+        private const val EXTRA_FOLLOW_UP_COUNT = "extra_follow_up_count"
+        private const val MAX_FOLLOW_UPS = 3
 
         fun createIntent(
             context: Context,
             timetableClassId: Long,
-            occurrenceDate: String
+            occurrenceDate: String,
+            followUpCount: Int = 0
         ): Intent = Intent(context, BellSyncAlarmReceiver::class.java).apply {
             putExtra(EXTRA_CLASS_ID, timetableClassId)
             putExtra(EXTRA_OCCURRENCE_DATE, occurrenceDate)
+            putExtra(EXTRA_FOLLOW_UP_COUNT, followUpCount)
         }
     }
 }

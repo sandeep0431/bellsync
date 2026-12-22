@@ -317,12 +317,12 @@ fun ClassEditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf(0, 5, 10, 15).forEach { offset ->
+                    TimeFormatters.REMINDER_OFFSET_OPTIONS.forEach { offset ->
                         FilterChip(
                             selected = reminderOffset == offset,
                             onClick = { reminderOffset = offset },
                             label = {
-                                Text(if (offset == 0) "At class time" else "${offset}m before")
+                                Text(TimeFormatters.formatReminderOffset(offset))
                             }
                         )
                     }

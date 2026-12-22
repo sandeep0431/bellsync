@@ -23,7 +23,7 @@ data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val remindersEnabled: Boolean = true,
     val silentMode: Boolean = true,
-    val defaultReminderOffsetMinutes: Int = 0,
+    val defaultReminderOffsetMinutes: Int = -5,
     val fullScreenPromptEnabled: Boolean = true,
     val targetAttendancePercent: Int = 75,
     val onboardingCompleted: Boolean = false
@@ -48,7 +48,7 @@ class AppPreferences(private val context: Context) {
             } ?: ThemeMode.SYSTEM,
             remindersEnabled = prefs[Keys.REMINDERS_ENABLED] ?: true,
             silentMode = prefs[Keys.SILENT_MODE] ?: true,
-            defaultReminderOffsetMinutes = prefs[Keys.DEFAULT_REMINDER_OFFSET] ?: 0,
+            defaultReminderOffsetMinutes = prefs[Keys.DEFAULT_REMINDER_OFFSET] ?: -5,
             fullScreenPromptEnabled = prefs[Keys.FULL_SCREEN_PROMPT_ENABLED] ?: true,
             targetAttendancePercent = (prefs[Keys.TARGET_ATTENDANCE_PERCENT] ?: 75).coerceIn(1, 100),
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false

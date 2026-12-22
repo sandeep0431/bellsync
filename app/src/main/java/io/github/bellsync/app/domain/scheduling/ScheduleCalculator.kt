@@ -48,4 +48,10 @@ object ScheduleCalculator {
      */
     fun stableRequestCode(timetableClassId: Long): Int =
         (timetableClassId.hashCode() and 0x7FFFFFFF).coerceAtLeast(1)
+
+    /**
+     * Returns a distinct, stable request code for 5-minute follow-up re-prompt alarms.
+     */
+    fun followUpRequestCode(timetableClassId: Long): Int =
+        ((timetableClassId.hashCode() xor 0x5F3759DF) and 0x7FFFFFFF).coerceAtLeast(1)
 }

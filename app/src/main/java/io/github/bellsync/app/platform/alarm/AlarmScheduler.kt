@@ -48,6 +48,51 @@ class AlarmScheduler(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        scheduleAlarmAt(triggerMillis, pendingIntent)
+    }
+
+    fun scheduleFollowUpReminder(
+        classId: Long,
+        occurrenceDate: String,
+        followUpCount: Int,
+        delayMinutes: Long = FOLLOW_UP_DELAY_MINUTES
+    ) {
+        val triggerMillis = System.currentTimeMillis() + delayMinutes * 60_000L
+        val intent = BellSyncAlarmReceiver.createIntent(
+            context = context,
+            timetableClassId = classId,
+            occurrenceDate = occurrenceDate,
+            followUpCount = followUpCount
+        )
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            ScheduleCalculator.followUpRequestCode(classId),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        scheduleAlarmAt(triggerMillis, pendingIntent)
+    }
+
+    fun cancelFollowUpReminder(classId: Long) {
+        val intent = BellSyncAlarmReceiver.createIntent(
+            context = context,
+            timetableClassId = classId,
+            occurrenceDate = ""
+        )
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            ScheduleCalculator.followUpRequestCode(classId),
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pendingIntent != null) {
+            alarmManager.cancel(pendingIntent)
+            pendingIntent.cancel()
+        }
+    }
+
+    private fun scheduleAlarmAt(triggerMillis: Long, pendingIntent: PendingIntent) {
         if (canScheduleExactAlarms()) {
             alarmManager.setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
@@ -64,6 +109,7 @@ class AlarmScheduler(
     }
 
     fun cancelClassAlarm(classId: Long) {
+        cancelFollowUpReminder(classId)
         val intent = BellSyncAlarmReceiver.createIntent(
             context = context,
             timetableClassId = classId,
@@ -79,6 +125,10 @@ class AlarmScheduler(
             alarmManager.cancel(pendingIntent)
             pendingIntent.cancel()
         }
+    }
+
+    companion object {
+        const val FOLLOW_UP_DELAY_MINUTES = 5L
     }
 
     suspend fun reconcileAllAlarms() {

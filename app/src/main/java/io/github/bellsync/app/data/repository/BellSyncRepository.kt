@@ -276,6 +276,14 @@ class BellSyncRepository(
         )
     }
 
+    suspend fun isAttendancePending(
+        timetableClassId: Long,
+        occurrenceDate: String
+    ): Boolean {
+        val existing = attendanceDao.getByClassAndDate(timetableClassId, occurrenceDate)
+        return existing == null || existing.status == AttendanceStatus.PENDING
+    }
+
     /**
      * Idempotently records attendance from a reminder prompt or notification action.
      * Repeated taps update the existing record for (timetableClassId, occurrenceDate) without duplicates.

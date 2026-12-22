@@ -30,6 +30,7 @@ class AttendanceActionReceiver : BroadcastReceiver() {
                     occurrenceDate = occurrenceDate,
                     status = status
                 )
+                app.container.alarmScheduler.cancelFollowUpReminder(classId)
                 app.container.notificationHelper.cancelNotification(notificationId)
             } finally {
                 pendingResult.finish()

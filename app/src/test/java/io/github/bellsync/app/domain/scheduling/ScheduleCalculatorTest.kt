@@ -46,4 +46,15 @@ class ScheduleCalculatorTest {
         assertEquals(LocalDate.of(2026, 12, 29), occurrence.occurrenceDate)
         assertEquals(ZonedDateTime.of(2026, 12, 29, 9, 50, 0, 0, zone), occurrence.triggerTime)
     }
+
+    @Test
+    fun schedulesFiveMinutesAfterClassStartWhenOffsetIsNegativeFive() {
+        // Tuesday 2026-12-22 12:50 UTC, class at 13:00 (1:00 PM) with -5 offset -> 13:05 (1:05 PM)
+        val now = ZonedDateTime.of(2026, 12, 22, 12, 50, 0, 0, zone)
+        val item = sampleClass(dayOfWeek = 2, startMinutes = 13 * 60, offsetMinutes = -5)
+
+        val occurrence = ScheduleCalculator.nextOccurrence(item, now)
+        assertEquals(LocalDate.of(2026, 12, 22), occurrence.occurrenceDate)
+        assertEquals(ZonedDateTime.of(2026, 12, 22, 13, 5, 0, 0, zone), occurrence.triggerTime)
+    }
 }
