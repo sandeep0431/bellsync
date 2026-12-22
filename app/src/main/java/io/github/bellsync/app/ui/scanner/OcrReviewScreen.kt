@@ -134,6 +134,34 @@ fun OcrReviewScreen(
                 )
             }
 
+            if (ocrState.qualityWarnings.isNotEmpty()) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "Image quality warnings",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            ocrState.qualityWarnings.forEach { w ->
+                                Text(
+                                    text = "• $w",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             items(ocrState.drafts, key = { it.tempId }) { draft ->
                 OcrDraftRow(
                     draft = draft,
@@ -141,7 +169,41 @@ fun OcrReviewScreen(
                         isCreatingNew = false
                         editingDraft = draft
                     },
-                    onDelete = { onDeleteDraft(draft.tempId) }
+                    onDelete = { onDeleteDraft(draft.tempId) },
+                    onAcceptSuggestion = { suggestion ->
+                        onUpdateDraft(
+                            draft.copy(
+                                subjectName = suggestion,
+                                suggestedSubject = null,
+                                needsReview = draft.isConflict,
+                                reviewReason = if (draft.isConflict) draft.reviewReason else null
+                            )
+                        )
+                    },
+                    onSplitMerged = {
+                        val mid = (draft.startMinutesOfDay + draft.endMinutesOfDay) / 2
+                        if (mid > draft.startMinutesOfDay && mid < draft.endMinutesOfDay) {
+                            onDeleteDraft(draft.tempId)
+                            onAddDraft(
+                                draft.copy(
+                                    tempId = "${draft.tempId}_a_${UUID.randomUUID().toString().take(4)}",
+                                    endMinutesOfDay = mid,
+                                    isMergedPeriod = false,
+                                    needsReview = false,
+                                    reviewReason = null
+                                )
+                            )
+                            onAddDraft(
+                                draft.copy(
+                                    tempId = "${draft.tempId}_b_${UUID.randomUUID().toString().take(4)}",
+                                    startMinutesOfDay = mid,
+                                    isMergedPeriod = false,
+                                    needsReview = false,
+                                    reviewReason = null
+                                )
+                            )
+                        }
+                    }
                 )
             }
 
@@ -192,73 +254,117 @@ fun OcrReviewScreen(
 private fun OcrDraftRow(
     draft: ParsedOcrClassDraft,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onAcceptSuggestion: (String) -> Unit,
+    onSplitMerged: () -> Unit
 ) {
+    val statusText = when {
+        draft.isConflict -> "Conflict"
+        draft.isMergedPeriod -> "Merged period"
+        draft.needsReview -> "Needs review"
+        else -> "Ready"
+    }
+    val borderColor = when {
+        draft.isConflict -> MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
+        draft.needsReview || draft.isMergedPeriod -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+        else -> MaterialTheme.colorScheme.outline
+    }
+    val canSplit = draft.isMergedPeriod || (draft.endMinutesOfDay - draft.startMinutesOfDay) >= 90
+
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (draft.needsReview) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-            } else {
-                MaterialTheme.colorScheme.outline
-            }
-        ),
+        border = BorderStroke(width = 1.dp, color = borderColor),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (draft.needsReview) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color = when {
+                            draft.isConflict -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+                            draft.needsReview || draft.isMergedPeriod -> MaterialTheme.colorScheme.primaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceVariant
+                        }
                     ) {
                         Text(
-                            text = draft.reviewReason ?: "Check this",
+                            text = statusText,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = when {
+                                draft.isConflict -> MaterialTheme.colorScheme.error
+                                draft.needsReview || draft.isMergedPeriod -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                         )
                     }
-                }
-                Text(
-                    text = draft.subjectName,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "${TimeFormatters.dayShortName(draft.dayOfWeek)} • ${
-                        TimeFormatters.formatTimeRange(draft.startMinutesOfDay, draft.endMinutesOfDay)
-                    }",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (!draft.room.isNullOrBlank()) {
                     Text(
-                        text = "Room ${draft.room}",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = draft.subjectName,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${TimeFormatters.dayShortName(draft.dayOfWeek)} • ${
+                            TimeFormatters.formatTimeRange(draft.startMinutesOfDay, draft.endMinutesOfDay)
+                        }",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (!draft.room.isNullOrBlank()) {
+                        Text(
+                            text = "Room ${draft.room}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (!draft.reviewReason.isNullOrBlank()) {
+                        Text(
+                            text = draft.reviewReason,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (draft.isConflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "Edit ${draft.subjectName}")
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        Icons.Outlined.DeleteOutline,
+                        contentDescription = "Remove ${draft.subjectName}",
+                        tint = MaterialTheme.colorScheme.error
                     )
                 }
             }
-            IconButton(onClick = onEdit) {
-                Icon(Icons.Outlined.Edit, contentDescription = "Edit ${draft.subjectName}")
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Outlined.DeleteOutline,
-                    contentDescription = "Remove ${draft.subjectName}",
-                    tint = MaterialTheme.colorScheme.error
-                )
+
+            if (draft.suggestedSubject != null && draft.suggestedSubject != draft.subjectName || canSplit) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (draft.suggestedSubject != null && draft.suggestedSubject != draft.subjectName) {
+                        TextButton(onClick = { onAcceptSuggestion(draft.suggestedSubject) }) {
+                            Text("Use \"${draft.suggestedSubject}\"")
+                        }
+                    }
+                    if (canSplit) {
+                        TextButton(onClick = onSplitMerged) {
+                            Text("Split merged period")
+                        }
+                    }
+                }
             }
         }
     }

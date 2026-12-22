@@ -28,7 +28,10 @@ data class ParsedOcrClassDraft(
     val room: String? = null,
     val faculty: String? = null,
     val needsReview: Boolean = false,
-    val reviewReason: String? = null
+    val reviewReason: String? = null,
+    val isMergedPeriod: Boolean = false,
+    val isConflict: Boolean = false,
+    val suggestedSubject: String? = null
 )
 
 data class OcrParseResult(
@@ -37,8 +40,11 @@ data class OcrParseResult(
 )
 
 /**
- * Deterministic, on-device parser that maps OCR text + bounding boxes into editable class drafts.
- * Supports both grid/table layouts (day headers + time headers) and line-based schedules.
+ * Hybrid, deterministic, on-device parser that combines:
+ * 1) Reconstructed table grid + overlap cell mapping ([TableGridDetector] + [GridCellMapper]),
+ * 2) Legacy center-based grid parser ([tryParseGrid]),
+ * 3) Line-by-line fallback parser ([parseLineByLine]),
+ * reconciled via [OcrResultReconciler] and normalized via [SubjectCorrectionEngine].
  */
 object TimetableOcrParser {
 
@@ -68,21 +74,73 @@ object TimetableOcrParser {
         return null
     }
 
-    fun parse(elements: List<OcrTextElement>): OcrParseResult {
+    fun parse(
+        elements: List<OcrTextElement>,
+        knownSubjects: List<String> = emptyList()
+    ): OcrParseResult {
         if (elements.isEmpty()) return OcrParseResult(emptyList(), emptyList())
 
         val hasBoxes = elements.count { it.boundingBox != null } >= (elements.size / 2).coerceAtLeast(1)
-        val drafts = mutableListOf<ParsedOcrClassDraft>()
-        val unparsed = mutableListOf<String>()
 
         if (hasBoxes) {
-            val gridResult = tryParseGrid(elements)
-            if (gridResult.drafts.isNotEmpty()) {
-                return gridResult
+            val tableGrid = TableGridDetector.detect(elements)
+            val legacyGridResult = tryParseGrid(elements, knownSubjects)
+
+            if (tableGrid != null) {
+                val (mappedCells, unmapped) = GridCellMapper.mapElementsToCells(elements, tableGrid)
+                val tableDrafts = mutableListOf<ParsedOcrClassDraft>()
+                val unparsed = mutableListOf<String>()
+                var counter = 1
+
+                for (cell in mappedCells) {
+                    val combinedRaw = cell.rawLines.joinToString(" ").trim()
+                    val room = extractRoom(combinedRaw)
+                    val rawSubject = cleanSubjectText(combinedRaw, room)
+                    if (rawSubject.length < 2) {
+                        unparsed += combinedRaw
+                        continue
+                    }
+
+                    val correction = SubjectCorrectionEngine.normalizeAndCorrect(rawSubject, knownSubjects)
+                    val needsRev = cell.lowConfidence || cell.isMergedSpan || correction.isUncertain
+                    val reason = listOfNotNull(cell.warningReason, correction.warning)
+                        .distinct()
+                        .joinToString(" • ")
+                        .takeIf { it.isNotBlank() }
+
+                    tableDrafts += ParsedOcrClassDraft(
+                        tempId = "ocr_${counter++}",
+                        subjectName = correction.correctedName,
+                        dayOfWeek = cell.dayOfWeek,
+                        startMinutesOfDay = cell.startMinutesOfDay,
+                        endMinutesOfDay = cell.endMinutesOfDay,
+                        room = room,
+                        needsReview = needsRev,
+                        reviewReason = reason,
+                        isMergedPeriod = cell.isMergedSpan,
+                        suggestedSubject = correction.suggestedMatch
+                    )
+                }
+
+                if (tableDrafts.isNotEmpty() || legacyGridResult.drafts.isNotEmpty()) {
+                    val reconciled = OcrResultReconciler.reconcile(tableDrafts, legacyGridResult.drafts)
+                    val allUnparsed = (unparsed + unmapped).distinct()
+                    return OcrParseResult(drafts = reconciled, unparsedLines = allUnparsed)
+                }
+            } else if (legacyGridResult.drafts.isNotEmpty()) {
+                return legacyGridResult
             }
         }
 
-        // Fallback: line-by-line deterministic parsing
+        return parseLineByLine(elements, knownSubjects)
+    }
+
+    private fun parseLineByLine(
+        elements: List<OcrTextElement>,
+        knownSubjects: List<String>
+    ): OcrParseResult {
+        val drafts = mutableListOf<ParsedOcrClassDraft>()
+        val unparsed = mutableListOf<String>()
         var currentDay = 1
         var hasSeenDay = false
         var counter = 1
@@ -100,21 +158,24 @@ object TimetableOcrParser {
             val timeRange = TimeParser.parseTimeRange(line)
             if (timeRange != null) {
                 val room = extractRoom(line)
-                val subject = cleanSubjectText(line, room)
-                val uncertain = !hasSeenDay || subject.length < 2
+                val rawSubject = cleanSubjectText(line, room)
+                val correction = SubjectCorrectionEngine.normalizeAndCorrect(rawSubject, knownSubjects)
+                val uncertain = !hasSeenDay || rawSubject.length < 2 || correction.isUncertain
+                val reason = when {
+                    rawSubject.length < 2 -> "Check subject name"
+                    !hasSeenDay -> "Day assumed (Mon); check day"
+                    else -> correction.warning
+                }
                 drafts += ParsedOcrClassDraft(
                     tempId = "ocr_${counter++}",
-                    subjectName = subject.ifBlank { "Untitled Class" },
+                    subjectName = correction.correctedName,
                     dayOfWeek = currentDay,
                     startMinutesOfDay = timeRange.startMinutesOfDay,
                     endMinutesOfDay = timeRange.endMinutesOfDay,
                     room = room,
                     needsReview = uncertain,
-                    reviewReason = when {
-                        subject.length < 2 -> "Check subject name"
-                        !hasSeenDay -> "Day assumed (Mon); check day"
-                        else -> null
-                    }
+                    reviewReason = reason,
+                    suggestedSubject = correction.suggestedMatch
                 )
             } else if (detectedDay == null && line.length > 2) {
                 unparsed += line
@@ -124,7 +185,10 @@ object TimetableOcrParser {
         return OcrParseResult(drafts = drafts, unparsedLines = unparsed)
     }
 
-    private fun tryParseGrid(elements: List<OcrTextElement>): OcrParseResult {
+    private fun tryParseGrid(
+        elements: List<OcrTextElement>,
+        knownSubjects: List<String>
+    ): OcrParseResult {
         val boxed = elements.filter { it.boundingBox != null }
         val dayHeaders = boxed.mapNotNull { el ->
             val day = parseDayOfWeek(el.text)
@@ -143,7 +207,6 @@ object TimetableOcrParser {
             return OcrParseResult(emptyList(), emptyList())
         }
 
-        // Determine if days are arranged horizontally (columns) or vertically (rows)
         val dayXSpread = dayHeaders.maxOf { it.first.boundingBox!!.centerX } -
             dayHeaders.minOf { it.first.boundingBox!!.centerX }
         val dayYSpread = dayHeaders.maxOf { it.first.boundingBox!!.centerY } -
@@ -197,22 +260,30 @@ object TimetableOcrParser {
             val uncertain = dayDist > maxDayTolerance || timeDist > maxTimeTolerance
             val rawText = cell.text.trim()
             val room = extractRoom(rawText)
-            val subject = cleanSubjectText(rawText, room)
+            val rawSubject = cleanSubjectText(rawText, room)
 
-            if (subject.length < 2) {
+            if (rawSubject.length < 2) {
                 unparsed += rawText
                 continue
             }
 
+            val correction = SubjectCorrectionEngine.normalizeAndCorrect(rawSubject, knownSubjects)
+            val needsRev = uncertain || correction.isUncertain
+            val reason = listOfNotNull(
+                if (uncertain) "Cell alignment uncertain; check day/time" else null,
+                correction.warning
+            ).joinToString(" • ").takeIf { it.isNotBlank() }
+
             drafts += ParsedOcrClassDraft(
-                tempId = "ocr_${counter++}",
-                subjectName = subject,
+                tempId = "legacy_${counter++}",
+                subjectName = correction.correctedName,
                 dayOfWeek = matchedDay.second,
                 startMinutesOfDay = matchedTime.second.startMinutesOfDay,
                 endMinutesOfDay = matchedTime.second.endMinutesOfDay,
                 room = room,
-                needsReview = uncertain,
-                reviewReason = if (uncertain) "Cell alignment uncertain; check day/time" else null
+                needsReview = needsRev,
+                reviewReason = reason,
+                suggestedSubject = correction.suggestedMatch
             )
         }
 

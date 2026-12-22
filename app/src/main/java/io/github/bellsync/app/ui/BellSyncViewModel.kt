@@ -28,6 +28,7 @@ data class OcrUiState(
     val isProcessing: Boolean = false,
     val drafts: List<ParsedOcrClassDraft> = emptyList(),
     val unparsedLines: List<String> = emptyList(),
+    val qualityWarnings: List<String> = emptyList(),
     val errorMessage: String? = null
 )
 
@@ -137,21 +138,34 @@ class BellSyncViewModel(application: Application) : AndroidViewModel(application
 
     fun processTimetableImage(uri: Uri, onReadyForReview: () -> Unit) {
         viewModelScope.launch {
-            _ocrState.value = OcrUiState(isProcessing = true)
-            val result = ocrRecognizer.recognizeFromUri(uri)
+            val preCheck = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                ocrRecognizer.analyzeQualityFromUri(uri)
+            }
+            _ocrState.value = OcrUiState(
+                isProcessing = true,
+                qualityWarnings = preCheck?.warnings.orEmpty()
+            )
+            val knownSubjects = subjectSummaries.value.map { it.subjectName }
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                ocrRecognizer.recognizeFromUri(uri, knownSubjects)
+            }
             result.fold(
-                onSuccess = { parsed ->
+                onSuccess = { output ->
+                    val parsed = output.parseResult
+                    val warnings = output.qualityReport?.warnings ?: preCheck?.warnings.orEmpty()
                     if (parsed.drafts.isEmpty()) {
                         _ocrState.value = OcrUiState(
                             isProcessing = false,
                             unparsedLines = parsed.unparsedLines,
+                            qualityWarnings = warnings,
                             errorMessage = "No timetable entries could be recognized. You can try another image or add classes manually."
                         )
                     } else {
                         _ocrState.value = OcrUiState(
                             isProcessing = false,
                             drafts = parsed.drafts,
-                            unparsedLines = parsed.unparsedLines
+                            unparsedLines = parsed.unparsedLines,
+                            qualityWarnings = warnings
                         )
                         onReadyForReview()
                     }
@@ -159,6 +173,7 @@ class BellSyncViewModel(application: Application) : AndroidViewModel(application
                 onFailure = { error ->
                     _ocrState.value = OcrUiState(
                         isProcessing = false,
+                        qualityWarnings = preCheck?.warnings.orEmpty(),
                         errorMessage = error.localizedMessage ?: "Failed to read image on device."
                     )
                 }
