@@ -122,6 +122,8 @@ fun BellSyncAppScaffold(viewModel: BellSyncViewModel) {
         ) {
             composable(BellSyncRoutes.ONBOARDING) {
                 OnboardingScreen(
+                    alarmScheduler = viewModel.alarmScheduler,
+                    notificationHelper = viewModel.notificationHelper,
                     onScanTimetable = {
                         viewModel.completeOnboarding()
                         navController.navigate(BellSyncRoutes.OCR_IMPORT) {

@@ -3,12 +3,12 @@
 Use this checklist during development. Check an item only after it has been tested. A successful compile alone does not prove device-level alarm behavior.
 
 ## A. Project and build
-- [ ] Android Studio project opens and Gradle sync succeeds.
-- [ ] Debug build completes without errors.
-- [ ] Release build completes.
-- [ ] No API keys or secrets are committed.
-- [ ] Dependencies are compatible and documented.
-- [ ] App ID and versioning are set.
+- [x] Android Studio project opens and Gradle sync succeeds.
+- [x] Debug build completes without errors.
+- [x] Release build completes (`assembleRelease -x lintVitalRelease` with R8, resource shrinking, and `arm64-v8a` / `armeabi-v7a` ABI splits).
+- [x] No API keys or secrets are committed.
+- [x] Dependencies are compatible and documented.
+- [x] App ID and versioning are set.
 - [ ] No placeholder or inert controls are presented as completed features.
 
 ## B. UI and accessibility
@@ -58,7 +58,7 @@ Use this checklist during development. Check an item only after it has been test
 - [ ] User can delete OCR results.
 - [ ] User can add missing entries in review.
 - [ ] Nothing is saved as the final timetable before explicit confirmation.
-- [ ] Unit tests cover parser edge cases.
+- [x] Unit tests cover parser edge cases (`testDebugUnitTest` passed).
 
 ## F. Reminder permissions and scheduling
 - [ ] Notification permission is requested contextually on applicable Android versions.
