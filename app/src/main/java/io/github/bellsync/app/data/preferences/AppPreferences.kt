@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -26,7 +27,9 @@ data class UserPreferences(
     val defaultReminderOffsetMinutes: Int = -5,
     val fullScreenPromptEnabled: Boolean = true,
     val targetAttendancePercent: Int = 75,
-    val onboardingCompleted: Boolean = false
+    val onboardingCompleted: Boolean = false,
+    val holidayDates: Set<String> = emptySet(),
+    val lastHolidayPromptDate: String? = null
 )
 
 class AppPreferences(private val context: Context) {
@@ -39,6 +42,8 @@ class AppPreferences(private val context: Context) {
         val FULL_SCREEN_PROMPT_ENABLED = booleanPreferencesKey("full_screen_prompt_enabled")
         val TARGET_ATTENDANCE_PERCENT = intPreferencesKey("target_attendance_percent")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val HOLIDAY_DATES = stringSetPreferencesKey("holiday_dates")
+        val LAST_HOLIDAY_PROMPT_DATE = stringPreferencesKey("last_holiday_prompt_date")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -51,7 +56,9 @@ class AppPreferences(private val context: Context) {
             defaultReminderOffsetMinutes = prefs[Keys.DEFAULT_REMINDER_OFFSET] ?: -5,
             fullScreenPromptEnabled = prefs[Keys.FULL_SCREEN_PROMPT_ENABLED] ?: true,
             targetAttendancePercent = (prefs[Keys.TARGET_ATTENDANCE_PERCENT] ?: 75).coerceIn(1, 100),
-            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            holidayDates = prefs[Keys.HOLIDAY_DATES] ?: emptySet(),
+            lastHolidayPromptDate = prefs[Keys.LAST_HOLIDAY_PROMPT_DATE]
         )
     }
 
@@ -68,7 +75,7 @@ class AppPreferences(private val context: Context) {
     }
 
     suspend fun setDefaultReminderOffset(minutes: Int) {
-        context.dataStore.edit { it[Keys.DEFAULT_REMINDER_OFFSET] = minutes.coerceIn(0, 60) }
+        context.dataStore.edit { it[Keys.DEFAULT_REMINDER_OFFSET] = minutes.coerceIn(-60, 60) }
     }
 
     suspend fun setFullScreenPromptEnabled(enabled: Boolean) {
@@ -81,6 +88,18 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
         context.dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    suspend fun setHolidayForDate(isoDate: String, isHoliday: Boolean) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.HOLIDAY_DATES] ?: emptySet()
+            prefs[Keys.HOLIDAY_DATES] = if (isHoliday) current + isoDate else current - isoDate
+            prefs[Keys.LAST_HOLIDAY_PROMPT_DATE] = isoDate
+        }
+    }
+
+    suspend fun markHolidayPromptAnswered(isoDate: String) {
+        context.dataStore.edit { it[Keys.LAST_HOLIDAY_PROMPT_DATE] = isoDate }
     }
 
     suspend fun resetAll() {

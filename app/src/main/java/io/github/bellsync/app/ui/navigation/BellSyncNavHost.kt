@@ -148,12 +148,23 @@ fun BellSyncAppScaffold(viewModel: BellSyncViewModel) {
             }
 
             composable(BellSyncRoutes.HOME) {
+                val todayIso = LocalDate.now().toString()
+                val isTodayHoliday = todayIso in preferences.holidayDates
+                val showHolidayPrompt = !isTodayHoliday && preferences.lastHolidayPromptDate != todayIso
                 HomeScreen(
                     timetableClasses = timetableClasses,
                     todayAttendanceRecords = attendanceRecords,
                     overallCounts = overallCounts,
                     targetPercent = preferences.targetAttendancePercent,
                     remindersEnabled = preferences.remindersEnabled,
+                    isTodayHoliday = isTodayHoliday,
+                    showHolidayPrompt = showHolidayPrompt,
+                    onMarkTodayHoliday = { isHoliday ->
+                        viewModel.setHolidayForDate(todayIso, isHoliday)
+                    },
+                    onConfirmRegularDay = {
+                        viewModel.confirmRegularClassesToday(todayIso)
+                    },
                     onScanTimetable = { navController.navigate(BellSyncRoutes.OCR_IMPORT) },
                     onAddClass = { navController.navigate(BellSyncRoutes.classEditor()) },
                     onOpenTimetable = { navigateToTopLevel(BellSyncRoutes.TIMETABLE) },
@@ -308,6 +319,7 @@ fun BellSyncAppScaffold(viewModel: BellSyncViewModel) {
                     onSetDefaultOffset = viewModel::setDefaultReminderOffset,
                     onSetFullScreenPrompt = viewModel::setFullScreenPromptEnabled,
                     onSetTargetPercent = viewModel::setTargetAttendancePercent,
+                    onSetHolidayForDate = viewModel::setHolidayForDate,
                     onExportJson = viewModel::exportBackupJson,
                     onImportJson = viewModel::importBackupJson,
                     onDeleteAllData = viewModel::deleteAllData,

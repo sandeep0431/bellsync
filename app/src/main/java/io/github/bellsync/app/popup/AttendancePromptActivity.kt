@@ -113,6 +113,23 @@ class AttendancePromptActivity : ComponentActivity() {
                         app.container.alarmScheduler.cancelFollowUpReminder(timetableClassId)
                         app.container.notificationHelper.cancelNotification(notificationId)
                         finish()
+                    },
+                    onMarkHolidayToday = {
+                        if (isSaving) return@AttendancePromptScreen
+                        isSaving = true
+                        scope.launch {
+                            app.container.preferences.setHolidayForDate(occurrenceDate, true)
+                            app.container.repository.recordPromptAttendance(
+                                timetableClassId = timetableClassId,
+                                occurrenceDate = occurrenceDate,
+                                status = AttendanceStatus.CANCELLED
+                            )
+                            app.container.alarmScheduler.cancelAllFollowUps()
+                            app.container.notificationHelper.cancelNotification(notificationId)
+                            savedMessage = "Marked today as holiday"
+                            delay(450)
+                            finish()
+                        }
                     }
                 )
             }
@@ -159,7 +176,8 @@ private fun AttendancePromptScreen(
     isSaving: Boolean,
     savedMessage: String?,
     onRespond: (AttendanceStatus) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onMarkHolidayToday: () -> Unit
 ) {
     val isDark = isSystemInDarkTheme()
     val presentColor = if (isDark) StatusSuccessDark else StatusSuccess
@@ -354,6 +372,17 @@ private fun AttendancePromptScreen(
                         text = "Dismiss (leave pending)",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(
+                    onClick = onMarkHolidayToday,
+                    enabled = !isSaving,
+                    modifier = Modifier.defaultMinSize(minHeight = BellSyncDimens.ButtonHeight)
+                ) {
+                    Text(
+                        text = "Today is a holiday (skip all today)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }

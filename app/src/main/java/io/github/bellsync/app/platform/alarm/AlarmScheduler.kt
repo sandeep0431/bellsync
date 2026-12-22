@@ -140,4 +140,8 @@ class AlarmScheduler(
         }
         classes.forEach { scheduleClassAlarm(it) }
     }
+
+    suspend fun cancelAllFollowUps() {
+        repository.getEnabledTimetableClasses().forEach { cancelFollowUpReminder(it.id) }
+    }
 }

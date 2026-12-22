@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Palette
@@ -80,6 +82,7 @@ fun SettingsScreen(
     onSetDefaultOffset: (Int) -> Unit,
     onSetFullScreenPrompt: (Boolean) -> Unit,
     onSetTargetPercent: (Int) -> Unit,
+    onSetHolidayForDate: (String, Boolean) -> Unit,
     onExportJson: suspend () -> String,
     onImportJson: (String, (Result<Int>) -> Unit) -> Unit,
     onDeleteAllData: (() -> Unit) -> Unit,
@@ -293,6 +296,67 @@ fun SettingsScreen(
                                     Text(mode.name.lowercase().replaceFirstChar { it.uppercase() })
                                 }
                             )
+                        }
+                    }
+                }
+            }
+
+            item {
+                val todayIso = remember { java.time.LocalDate.now().toString() }
+                val sortedHolidays = remember(preferences.holidayDates) {
+                    preferences.holidayDates.sorted()
+                }
+                SettingsSection(
+                    title = "Holidays",
+                    icon = Icons.Outlined.CalendarMonth
+                ) {
+                    SettingSwitchRow(
+                        title = "Today is a holiday",
+                        subtitle = "Skip all class reminders and prompts for today",
+                        checked = todayIso in preferences.holidayDates,
+                        onCheckedChange = { onSetHolidayForDate(todayIso, it) }
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val now = java.time.LocalDate.now()
+                            android.app.DatePickerDialog(
+                                context,
+                                { _, year, month, dayOfMonth ->
+                                    val picked = java.time.LocalDate.of(year, month + 1, dayOfMonth).toString()
+                                    onSetHolidayForDate(picked, true)
+                                },
+                                now.year,
+                                now.monthValue - 1,
+                                now.dayOfMonth
+                            ).show()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 44.dp),
+                        shape = CircleShape
+                    ) {
+                        Text("Add extra holiday date")
+                    }
+                    if (sortedHolidays.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            sortedHolidays.forEach { date ->
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { onSetHolidayForDate(date, false) },
+                                    shape = CircleShape,
+                                    label = { Text(date) },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Remove holiday $date",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                )
+                            }
                         }
                     }
                 }

@@ -259,4 +259,19 @@ class BellSyncViewModel(application: Application) : AndroidViewModel(application
             onDone()
         }
     }
+
+    fun setHolidayForDate(isoDate: String, isHoliday: Boolean) {
+        viewModelScope.launch {
+            preferences.setHolidayForDate(isoDate, isHoliday)
+            if (isHoliday && isoDate == java.time.LocalDate.now().toString()) {
+                alarmScheduler.cancelAllFollowUps()
+            }
+        }
+    }
+
+    fun confirmRegularClassesToday(isoDate: String) {
+        viewModelScope.launch {
+            preferences.markHolidayPromptAnswered(isoDate)
+        }
+    }
 }

@@ -31,6 +31,13 @@ class BellSyncAlarmReceiver : BroadcastReceiver() {
                     return@launch
                 }
 
+                if (occurrenceDate in prefs.holidayDates) {
+                    if (followUpCount == 0) {
+                        app.container.alarmScheduler.scheduleClassAlarm(classItem)
+                    }
+                    return@launch
+                }
+
                 if (followUpCount > 0) {
                     // Stop re-prompting once the user has recorded Present or Absent.
                     val stillPending = app.container.repository.isAttendancePending(classId, occurrenceDate)

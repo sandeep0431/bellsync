@@ -64,6 +64,10 @@ fun HomeScreen(
     overallCounts: AttendanceCounts,
     targetPercent: Int,
     remindersEnabled: Boolean,
+    isTodayHoliday: Boolean = false,
+    showHolidayPrompt: Boolean = false,
+    onMarkTodayHoliday: (Boolean) -> Unit = {},
+    onConfirmRegularDay: () -> Unit = {},
     onScanTimetable: () -> Unit,
     onAddClass: () -> Unit,
     onOpenTimetable: () -> Unit,
@@ -199,6 +203,92 @@ fun HomeScreen(
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground
             )
+        }
+
+        // B2. Holiday check / status
+        if (isTodayHoliday) {
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Holiday today",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "No class reminders or prompts will appear today.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { onMarkTodayHoliday(false) },
+                            shape = CircleShape
+                        ) {
+                            Text("Undo")
+                        }
+                    }
+                }
+            }
+        } else if (showHolidayPrompt && todayClasses.isNotEmpty()) {
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Is today a holiday?",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Mark today as a holiday to skip all class flashes and reminders, or continue with regular classes.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onMarkTodayHoliday(true) },
+                                modifier = Modifier.weight(1f),
+                                shape = CircleShape
+                            ) {
+                                Text("Yes, holiday")
+                            }
+                            OutlinedButton(
+                                onClick = onConfirmRegularDay,
+                                modifier = Modifier.weight(1f),
+                                shape = CircleShape
+                            ) {
+                                Text("No, regular")
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // C. Next class section
