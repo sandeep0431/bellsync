@@ -86,6 +86,7 @@ fun OnboardingScreen(
     val hasNotif = remember(refreshTick) { notificationHelper.hasNotificationPermission() }
     val hasExactAlarm = remember(refreshTick) { alarmScheduler.canScheduleExactAlarms() }
     val hasFullScreen = remember(refreshTick) { notificationHelper.canUseFullScreenIntent() }
+    val hasOverlay = remember(refreshTick) { notificationHelper.canDrawOverlays() }
 
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationHelper.hasNotificationPermission()) {
@@ -113,7 +114,16 @@ fun OnboardingScreen(
         }
     }
 
-    val allGranted = hasNotif && hasExactAlarm && hasFullScreen
+    val openOverlaySettings = {
+        context.startActivity(
+            Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:${context.packageName}")
+            )
+        )
+    }
+
+    val allGranted = hasNotif && hasExactAlarm && hasFullScreen && hasOverlay
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -221,8 +231,16 @@ fun OnboardingScreen(
                         )
 
                         PermissionStatusRow(
-                            title = "Full-screen prompt",
-                            description = "Optional OS-gated prompt; notification tap always works.",
+                            title = "Display over other apps",
+                            description = "Required to open the full-screen attendance prompt directly even while using another app.",
+                            state = if (hasOverlay) PermissionState.GRANTED else PermissionState.NEEDED,
+                            actionLabel = "Allow direct full-screen",
+                            onAction = openOverlaySettings
+                        )
+
+                        PermissionStatusRow(
+                            title = "Full-screen prompt (lock screen)",
+                            description = "Opens the attendance prompt directly when the phone is locked.",
                             state = if (hasFullScreen) PermissionState.GRANTED else PermissionState.RESTRICTED,
                             actionLabel = "Allow full-screen prompt",
                             onAction = openFullScreenSettings
@@ -236,6 +254,7 @@ fun OnboardingScreen(
                                             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                         }
                                         !hasExactAlarm -> openExactAlarmSettings()
+                                        !hasOverlay -> openOverlaySettings()
                                         !hasFullScreen -> openFullScreenSettings()
                                     }
                                 },

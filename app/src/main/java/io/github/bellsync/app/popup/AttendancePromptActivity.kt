@@ -61,6 +61,10 @@ class AttendancePromptActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
 
         val app = application as BellSyncApplication
         val timetableClassId = intent.getLongExtra(EXTRA_CLASS_ID, -1L)
@@ -88,9 +92,24 @@ class AttendancePromptActivity : ComponentActivity() {
                     isSaving = isSaving,
                     savedMessage = savedMessage,
                     onRespond = { status ->
-                        if (isSaving || timetableClassId <= 0L || occurrenceDate.isBlank()) {
+                        if (isSaving || occurrenceDate.isBlank()) {
                             return@AttendancePromptScreen
                         }
+                        if (timetableClassId == TEST_CLASS_ID) {
+                            isSaving = true
+                            scope.launch {
+                                app.container.notificationHelper.cancelNotification(notificationId)
+                                savedMessage = if (status == AttendanceStatus.PRESENT) {
+                                    "Test ok — Present"
+                                } else {
+                                    "Test ok — Absent"
+                                }
+                                delay(450)
+                                finish()
+                            }
+                            return@AttendancePromptScreen
+                        }
+                        if (timetableClassId <= 0L) return@AttendancePromptScreen
                         isSaving = true
                         scope.launch {
                             app.container.repository.recordPromptAttendance(
@@ -116,6 +135,16 @@ class AttendancePromptActivity : ComponentActivity() {
                     },
                     onMarkHolidayToday = {
                         if (isSaving) return@AttendancePromptScreen
+                        if (timetableClassId == TEST_CLASS_ID) {
+                            isSaving = true
+                            scope.launch {
+                                app.container.notificationHelper.cancelNotification(notificationId)
+                                savedMessage = "Test ok — Holiday"
+                                delay(450)
+                                finish()
+                            }
+                            return@AttendancePromptScreen
+                        }
                         isSaving = true
                         scope.launch {
                             app.container.preferences.setHolidayForDate(occurrenceDate, true)
@@ -137,6 +166,7 @@ class AttendancePromptActivity : ComponentActivity() {
     }
 
     companion object {
+        const val TEST_CLASS_ID = -99L
         private const val EXTRA_CLASS_ID = "extra_class_id"
         private const val EXTRA_OCCURRENCE_DATE = "extra_occurrence_date"
         private const val EXTRA_SUBJECT_NAME = "extra_subject_name"

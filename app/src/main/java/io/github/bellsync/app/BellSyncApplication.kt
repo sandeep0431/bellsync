@@ -15,6 +15,9 @@ class AppContainer(application: Application) {
     val alarmScheduler: AlarmScheduler by lazy {
         AlarmScheduler(application, repository, preferences)
     }
+
+    @Volatile
+    var isMainActivityResumed: Boolean = false
 }
 
 class BellSyncApplication : Application() {

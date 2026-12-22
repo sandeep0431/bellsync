@@ -155,6 +155,7 @@ fun SettingsScreen(
     val hasNotif = remember(refreshTick) { notificationHelper.hasNotificationPermission() }
     val hasExactAlarm = remember(refreshTick) { alarmScheduler.canScheduleExactAlarms() }
     val hasFullScreen = remember(refreshTick) { notificationHelper.canUseFullScreenIntent() }
+    val hasOverlay = remember(refreshTick) { notificationHelper.canDrawOverlays() }
 
     Scaffold(
         topBar = { BellSyncTopBar(title = "Settings") },
@@ -211,6 +212,40 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    OutlinedButton(
+                        onClick = {
+                            val now = java.time.LocalTime.now()
+                            val startMin = now.hour * 60 + now.minute
+                            val sample = io.github.bellsync.app.domain.model.TimetableClassItem(
+                                id = -99L,
+                                subjectId = -99L,
+                                subjectName = "Test Reminder",
+                                dayOfWeek = java.time.LocalDate.now().dayOfWeek.value,
+                                startMinutesOfDay = startMin,
+                                endMinutesOfDay = (startMin + 60).coerceAtMost(23 * 60 + 59),
+                                room = "Demo Room",
+                                faculty = null,
+                                reminderOffsetMinutes = 0,
+                                enabled = true,
+                                notes = null
+                            )
+                            val todayIso = java.time.LocalDate.now().toString()
+                            notificationHelper.postAttendanceReminder(
+                                classItem = sample,
+                                occurrenceDate = todayIso,
+                                useFullScreenPrompt = preferences.fullScreenPromptEnabled
+                            )
+                            context.startActivity(
+                                notificationHelper.buildPromptIntent(sample, todayIso)
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 44.dp),
+                        shape = CircleShape
+                    ) {
+                        Text("Test silent popup now")
+                    }
                 }
             }
 
@@ -246,8 +281,22 @@ fun SettingsScreen(
                         }
                     )
                     PermissionStatusRow(
-                        title = "Full-screen prompt",
-                        description = "Optional OS-gated capability. Notification tap always works as a fallback.",
+                        title = "Display over other apps",
+                        description = "Opens the attendance screen full-screen directly even when unlocked in another app.",
+                        state = if (hasOverlay) PermissionState.GRANTED else PermissionState.NEEDED,
+                        actionLabel = "Allow direct full-screen",
+                        onAction = {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}")
+                                )
+                            )
+                        }
+                    )
+                    PermissionStatusRow(
+                        title = "Full-screen prompt (lock screen)",
+                        description = "Optional OS-gated capability for launching over the lock screen.",
                         state = if (hasFullScreen) PermissionState.GRANTED else PermissionState.RESTRICTED,
                         actionLabel = "Open full-screen settings",
                         onAction = {

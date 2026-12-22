@@ -165,6 +165,7 @@ fun BellSyncAppScaffold(viewModel: BellSyncViewModel) {
                     onConfirmRegularDay = {
                         viewModel.confirmRegularClassesToday(todayIso)
                     },
+                    onMarkAttendance = viewModel::recordTodayAttendance,
                     onScanTimetable = { navController.navigate(BellSyncRoutes.OCR_IMPORT) },
                     onAddClass = { navController.navigate(BellSyncRoutes.classEditor()) },
                     onOpenTimetable = { navigateToTopLevel(BellSyncRoutes.TIMETABLE) },

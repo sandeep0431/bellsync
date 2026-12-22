@@ -30,8 +30,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -68,15 +73,23 @@ fun HomeScreen(
     showHolidayPrompt: Boolean = false,
     onMarkTodayHoliday: (Boolean) -> Unit = {},
     onConfirmRegularDay: () -> Unit = {},
+    onMarkAttendance: (TimetableClassItem, AttendanceStatus) -> Unit = { _, _ -> },
     onScanTimetable: () -> Unit,
     onAddClass: () -> Unit,
     onOpenTimetable: () -> Unit,
     onOpenAttendance: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    val today = remember { LocalDate.now() }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    var nowTime by remember { mutableStateOf(LocalTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000L)
+            today = LocalDate.now()
+            nowTime = LocalTime.now()
+        }
+    }
     val todayIso = remember(today) { today.toString() }
-    val nowTime = remember { LocalTime.now() }
     val nowMinutes = nowTime.hour * 60 + nowTime.minute
     val todayDayOfWeek = today.dayOfWeek.value
 
@@ -303,10 +316,15 @@ fun HomeScreen(
             }
         } else {
             item {
+                val nextStatus = nextClass?.let { todayStatusByClassId[it.id] }
                 NextClassCard(
                     nextClass = nextClass,
                     nowMinutes = nowMinutes,
                     remindersEnabled = remindersEnabled,
+                    recordedStatus = nextStatus,
+                    onMarkAttendance = { status ->
+                        if (nextClass != null) onMarkAttendance(nextClass, status)
+                    },
                     onViewTimetable = onOpenTimetable
                 )
             }
@@ -352,7 +370,8 @@ fun HomeScreen(
                     trailingBadge = {
                         TodayClassBadge(
                             status = recordedStatus,
-                            isUpcoming = item.endMinutesOfDay > nowMinutes
+                            isInProgress = nowMinutes in item.startMinutesOfDay until item.endMinutesOfDay,
+                            isUpcoming = item.startMinutesOfDay > nowMinutes
                         )
                     }
                 )
@@ -434,10 +453,23 @@ fun HomeScreen(
 @Composable
 private fun TodayClassBadge(
     status: AttendanceStatus?,
+    isInProgress: Boolean,
     isUpcoming: Boolean
 ) {
     if (status != null) {
         AttendanceStatusChip(status = status)
+    } else if (isInProgress) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Text(
+                text = "In progress",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
     } else if (isUpcoming) {
         Surface(
             shape = CircleShape,
@@ -471,6 +503,8 @@ private fun NextClassCard(
     nextClass: TimetableClassItem?,
     nowMinutes: Int,
     remindersEnabled: Boolean,
+    recordedStatus: AttendanceStatus?,
+    onMarkAttendance: (AttendanceStatus) -> Unit,
     onViewTimetable: () -> Unit
 ) {
     Surface(
@@ -559,13 +593,44 @@ private fun NextClassCard(
                     )
                     Text(
                         text = if (remindersEnabled && nextClass.enabled) {
-                            "Silent reminder"
+                            val triggerMin = (nextClass.startMinutesOfDay - nextClass.reminderOffsetMinutes).coerceIn(0, 23 * 60 + 59)
+                            "Reminder at ${TimeFormatters.formatMinutesOfDay(triggerMin)}"
                         } else {
                             "Reminder off"
                         },
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+
+                val isInProgress = nowMinutes in nextClass.startMinutesOfDay until nextClass.endMinutesOfDay
+                val needsAnswer = recordedStatus == null || recordedStatus == AttendanceStatus.PENDING
+                if (isInProgress && needsAnswer) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        PrimaryButton(
+                            text = "Present",
+                            onClick = { onMarkAttendance(AttendanceStatus.PRESENT) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(
+                            onClick = { onMarkAttendance(AttendanceStatus.ABSENT) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = BellSyncDimens.ButtonHeight),
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                        ) {
+                            Text(
+                                text = "Absent",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                 }
             }
         }

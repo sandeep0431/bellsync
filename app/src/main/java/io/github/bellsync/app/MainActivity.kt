@@ -24,4 +24,14 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        (application as BellSyncApplication).container.isMainActivityResumed = true
+    }
+
+    override fun onPause() {
+        (application as BellSyncApplication).container.isMainActivityResumed = false
+        super.onPause()
+    }
 }

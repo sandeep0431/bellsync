@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.github.bellsync.app.R
@@ -58,6 +59,8 @@ class NotificationHelper(private val context: Context) {
             true
         }
     }
+
+    fun canDrawOverlays(): Boolean = Settings.canDrawOverlays(context)
 
     fun postAttendanceReminder(
         classItem: TimetableClassItem,
@@ -132,8 +135,9 @@ class NotificationHelper(private val context: Context) {
             .setContentTitle(classItem.subjectName)
             .setContentText("Are you attending? $subtitle")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setDefaults(0)
+            .setOnlyAlertOnce(false)
             .setAutoCancel(true)
             .setContentIntent(contentPendingIntent)
             .addAction(0, "Present", presentPendingIntent)
@@ -144,6 +148,27 @@ class NotificationHelper(private val context: Context) {
         }
 
         notificationManager.notify(notificationId, builder.build())
+    }
+
+    fun buildPromptIntent(
+        classItem: TimetableClassItem,
+        occurrenceDate: String
+    ): Intent {
+        val notificationId = notificationIdFor(classItem.id, occurrenceDate)
+        val timeRange = TimeFormatters.formatTimeRange(
+            classItem.startMinutesOfDay,
+            classItem.endMinutesOfDay
+        )
+        return AttendancePromptActivity.createIntent(
+            context = context,
+            timetableClassId = classItem.id,
+            occurrenceDate = occurrenceDate,
+            subjectName = classItem.subjectName,
+            timeRange = timeRange,
+            room = classItem.room,
+            faculty = classItem.faculty,
+            notificationId = notificationId
+        )
     }
 
     fun cancelNotification(notificationId: Int) {

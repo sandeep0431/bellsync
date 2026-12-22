@@ -221,6 +221,21 @@ class BellSyncViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun recordTodayAttendance(item: TimetableClassItem, status: AttendanceStatus) {
+        viewModelScope.launch {
+            val todayIso = java.time.LocalDate.now().toString()
+            repository.recordPromptAttendance(
+                timetableClassId = item.id,
+                occurrenceDate = todayIso,
+                status = status
+            )
+            alarmScheduler.cancelFollowUpReminder(item.id)
+            notificationHelper.cancelNotification(
+                io.github.bellsync.app.platform.notification.NotificationHelper.notificationIdFor(item.id, todayIso)
+            )
+        }
+    }
+
     fun updateSubjectTarget(subjectId: Long, targetPercent: Int?) {
         viewModelScope.launch {
             repository.updateSubjectTarget(subjectId, targetPercent)

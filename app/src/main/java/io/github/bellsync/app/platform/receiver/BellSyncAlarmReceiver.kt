@@ -53,6 +53,18 @@ class BellSyncAlarmReceiver : BroadcastReceiver() {
                     useFullScreenPrompt = prefs.fullScreenPromptEnabled
                 )
 
+                // Launch the attendance screen directly in full screen when permitted
+                // (foreground OR Display over other apps granted for unlocked background launch).
+                val canLaunchDirect = app.container.isMainActivityResumed ||
+                    app.container.notificationHelper.canDrawOverlays()
+                if (prefs.fullScreenPromptEnabled && canLaunchDirect) {
+                    val promptIntent = app.container.notificationHelper.buildPromptIntent(
+                        classItem = classItem,
+                        occurrenceDate = occurrenceDate
+                    )
+                    runCatching { app.startActivity(promptIntent) }
+                }
+
                 if (followUpCount < MAX_FOLLOW_UPS) {
                     app.container.alarmScheduler.scheduleFollowUpReminder(
                         classId = classId,
