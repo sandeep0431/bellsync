@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -76,6 +75,17 @@ fun BellSyncAppScaffold(viewModel: BellSyncViewModel) {
         BellSyncRoutes.ONBOARDING
     }
 
+    val navigateToTopLevel: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(BellSyncRoutes.HOME) {
+                saveState = route != BellSyncRoutes.HOME
+                inclusive = false
+            }
+            launchSingleTop = true
+            restoreState = route != BellSyncRoutes.HOME
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
@@ -90,15 +100,7 @@ fun BellSyncAppScaffold(viewModel: BellSyncViewModel) {
                             val selected = currentDestination?.hierarchy?.any { it.route == dest.route } == true
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = {
-                                    navController.navigate(dest.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
+                                onClick = { navigateToTopLevel(dest.route) },
                                 icon = { Icon(dest.icon, contentDescription = dest.label) },
                                 label = { Text(dest.label, style = MaterialTheme.typography.labelMedium) },
                                 colors = NavigationBarItemDefaults.colors(
@@ -154,9 +156,9 @@ fun BellSyncAppScaffold(viewModel: BellSyncViewModel) {
                     remindersEnabled = preferences.remindersEnabled,
                     onScanTimetable = { navController.navigate(BellSyncRoutes.OCR_IMPORT) },
                     onAddClass = { navController.navigate(BellSyncRoutes.classEditor()) },
-                    onOpenTimetable = { navController.navigate(BellSyncRoutes.TIMETABLE) },
-                    onOpenAttendance = { navController.navigate(BellSyncRoutes.ATTENDANCE) },
-                    onOpenSettings = { navController.navigate(BellSyncRoutes.SETTINGS) }
+                    onOpenTimetable = { navigateToTopLevel(BellSyncRoutes.TIMETABLE) },
+                    onOpenAttendance = { navigateToTopLevel(BellSyncRoutes.ATTENDANCE) },
+                    onOpenSettings = { navigateToTopLevel(BellSyncRoutes.SETTINGS) }
                 )
             }
 
