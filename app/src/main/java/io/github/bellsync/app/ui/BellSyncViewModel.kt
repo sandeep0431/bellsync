@@ -1,0 +1,262 @@
+package io.github.bellsync.app.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.bellsync.app.BellSyncApplication
+import io.github.bellsync.app.data.local.entity.AttendanceStatus
+import io.github.bellsync.app.data.preferences.ThemeMode
+import io.github.bellsync.app.data.preferences.UserPreferences
+import io.github.bellsync.app.domain.attendance.AttendanceCalculator
+import io.github.bellsync.app.domain.attendance.AttendanceCounts
+import io.github.bellsync.app.domain.model.AttendanceRecordItem
+import io.github.bellsync.app.domain.model.SubjectSummary
+import io.github.bellsync.app.domain.model.TimetableClassItem
+import io.github.bellsync.app.domain.ocr.ParsedOcrClassDraft
+import io.github.bellsync.app.platform.ocr.MlKitTimetableRecognizer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class OcrUiState(
+    val isProcessing: Boolean = false,
+    val drafts: List<ParsedOcrClassDraft> = emptyList(),
+    val unparsedLines: List<String> = emptyList(),
+    val errorMessage: String? = null
+)
+
+class BellSyncViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application as BellSyncApplication
+    private val repository = app.container.repository
+    private val preferences = app.container.preferences
+    val alarmScheduler = app.container.alarmScheduler
+    val notificationHelper = app.container.notificationHelper
+    private val ocrRecognizer = MlKitTimetableRecognizer(application)
+
+    val userPreferences: StateFlow<UserPreferences> = preferences.preferencesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserPreferences())
+
+    val timetableClasses: StateFlow<List<TimetableClassItem>> = repository.observeTimetableClasses()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val attendanceRecords: StateFlow<List<AttendanceRecordItem>> = repository.observeAttendanceRecords()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val overallCounts: StateFlow<AttendanceCounts> = attendanceRecords
+        .map { AttendanceCalculator.calculateCounts(it) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            AttendanceCounts(0, 0, 0, 0, 0, null)
+        )
+
+    val subjectSummaries: StateFlow<List<SubjectSummary>> = repository
+        .observeSubjectSummaries(preferences.preferencesFlow.map { it.targetAttendancePercent })
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _ocrState = MutableStateFlow(OcrUiState())
+    val ocrState: StateFlow<OcrUiState> = _ocrState.asStateFlow()
+
+    fun completeOnboarding() {
+        viewModelScope.launch {
+            preferences.setOnboardingCompleted(true)
+        }
+    }
+
+    fun saveTimetableClass(
+        editingClassId: Long?,
+        subjectName: String,
+        daysOfWeek: List<Int>,
+        startMinutesOfDay: Int,
+        endMinutesOfDay: Int,
+        room: String?,
+        faculty: String?,
+        reminderOffsetMinutes: Int,
+        enabled: Boolean,
+        notes: String?,
+        onSaved: () -> Unit
+    ) {
+        viewModelScope.launch {
+            val savedIds = repository.saveTimetableClasses(
+                editingClassId = editingClassId,
+                subjectName = subjectName,
+                daysOfWeek = daysOfWeek,
+                startMinutesOfDay = startMinutesOfDay,
+                endMinutesOfDay = endMinutesOfDay,
+                room = room,
+                faculty = faculty,
+                reminderOffsetMinutes = reminderOffsetMinutes,
+                enabled = enabled,
+                notes = notes
+            )
+            for (id in savedIds) {
+                val item = repository.getTimetableClassById(id)
+                if (item != null) {
+                    alarmScheduler.scheduleClassAlarm(item)
+                }
+            }
+            onSaved()
+        }
+    }
+
+    fun duplicateClass(item: TimetableClassItem) {
+        viewModelScope.launch {
+            val newId = repository.duplicateClass(item)
+            repository.getTimetableClassById(newId)?.let {
+                alarmScheduler.scheduleClassAlarm(it)
+            }
+        }
+    }
+
+    fun setClassEnabled(classId: Long, enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setClassEnabled(classId, enabled)
+            if (enabled) {
+                repository.getTimetableClassById(classId)?.let {
+                    alarmScheduler.scheduleClassAlarm(it)
+                }
+            } else {
+                alarmScheduler.cancelClassAlarm(classId)
+            }
+        }
+    }
+
+    fun deleteClass(classId: Long) {
+        viewModelScope.launch {
+            alarmScheduler.cancelClassAlarm(classId)
+            repository.deleteClass(classId)
+        }
+    }
+
+    fun processTimetableImage(uri: Uri, onReadyForReview: () -> Unit) {
+        viewModelScope.launch {
+            _ocrState.value = OcrUiState(isProcessing = true)
+            val result = ocrRecognizer.recognizeFromUri(uri)
+            result.fold(
+                onSuccess = { parsed ->
+                    if (parsed.drafts.isEmpty()) {
+                        _ocrState.value = OcrUiState(
+                            isProcessing = false,
+                            unparsedLines = parsed.unparsedLines,
+                            errorMessage = "No timetable entries could be recognized. You can try another image or add classes manually."
+                        )
+                    } else {
+                        _ocrState.value = OcrUiState(
+                            isProcessing = false,
+                            drafts = parsed.drafts,
+                            unparsedLines = parsed.unparsedLines
+                        )
+                        onReadyForReview()
+                    }
+                },
+                onFailure = { error ->
+                    _ocrState.value = OcrUiState(
+                        isProcessing = false,
+                        errorMessage = error.localizedMessage ?: "Failed to read image on device."
+                    )
+                }
+            )
+        }
+    }
+
+    fun updateOcrDraft(updated: ParsedOcrClassDraft) {
+        _ocrState.value = _ocrState.value.copy(
+            drafts = _ocrState.value.drafts.map { if (it.tempId == updated.tempId) updated else it }
+        )
+    }
+
+    fun addOcrDraft(draft: ParsedOcrClassDraft) {
+        _ocrState.value = _ocrState.value.copy(
+            drafts = _ocrState.value.drafts + draft
+        )
+    }
+
+    fun deleteOcrDraft(tempId: String) {
+        _ocrState.value = _ocrState.value.copy(
+            drafts = _ocrState.value.drafts.filterNot { it.tempId == tempId }
+        )
+    }
+
+    fun confirmOcrDrafts(onConfirmed: () -> Unit) {
+        viewModelScope.launch {
+            val drafts = _ocrState.value.drafts
+            if (drafts.isEmpty()) return@launch
+            val defaultOffset = preferences.preferencesFlow.first().defaultReminderOffsetMinutes
+            repository.saveOcrDrafts(drafts, defaultOffset)
+            alarmScheduler.reconcileAllAlarms()
+            _ocrState.value = OcrUiState()
+            onConfirmed()
+        }
+    }
+
+    fun clearOcrState() {
+        _ocrState.value = OcrUiState()
+    }
+
+    fun editAttendanceRecord(recordId: Long, status: AttendanceStatus) {
+        viewModelScope.launch {
+            repository.editAttendanceRecord(recordId, status)
+        }
+    }
+
+    fun updateSubjectTarget(subjectId: Long, targetPercent: Int?) {
+        viewModelScope.launch {
+            repository.updateSubjectTarget(subjectId, targetPercent)
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { preferences.setThemeMode(mode) }
+    }
+
+    fun setRemindersEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferences.setRemindersEnabled(enabled)
+            alarmScheduler.reconcileAllAlarms()
+        }
+    }
+
+    fun setSilentMode(silent: Boolean) {
+        viewModelScope.launch { preferences.setSilentMode(silent) }
+    }
+
+    fun setDefaultReminderOffset(minutes: Int) {
+        viewModelScope.launch { preferences.setDefaultReminderOffset(minutes) }
+    }
+
+    fun setFullScreenPromptEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setFullScreenPromptEnabled(enabled) }
+    }
+
+    fun setTargetAttendancePercent(percent: Int) {
+        viewModelScope.launch { preferences.setTargetAttendancePercent(percent) }
+    }
+
+    suspend fun exportBackupJson(): String = repository.exportBackupJson()
+
+    fun importBackupJson(rawJson: String, onResult: (Result<Int>) -> Unit) {
+        viewModelScope.launch {
+            val result = repository.importBackupJson(rawJson)
+            if (result.isSuccess) {
+                alarmScheduler.reconcileAllAlarms()
+            }
+            onResult(result)
+        }
+    }
+
+    fun deleteAllData(onDone: () -> Unit) {
+        viewModelScope.launch {
+            val classes = timetableClasses.value
+            classes.forEach { alarmScheduler.cancelClassAlarm(it.id) }
+            repository.deleteAllData()
+            onDone()
+        }
+    }
+}

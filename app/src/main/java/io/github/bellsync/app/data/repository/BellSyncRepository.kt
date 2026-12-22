@@ -1,0 +1,459 @@
+package io.github.bellsync.app.data.repository
+
+import androidx.room.withTransaction
+import io.github.bellsync.app.data.backup.BackupAttendanceRecord
+import io.github.bellsync.app.data.backup.BackupSubject
+import io.github.bellsync.app.data.backup.BackupTimetableClass
+import io.github.bellsync.app.data.backup.BellSyncBackup
+import io.github.bellsync.app.data.local.database.BellSyncDatabase
+import io.github.bellsync.app.data.local.entity.AttendanceRecordEntity
+import io.github.bellsync.app.data.local.entity.AttendanceStatus
+import io.github.bellsync.app.data.local.entity.SubjectEntity
+import io.github.bellsync.app.data.local.entity.TimetableClassEntity
+import io.github.bellsync.app.domain.attendance.AttendanceCalculator
+import io.github.bellsync.app.domain.model.AttendanceRecordItem
+import io.github.bellsync.app.domain.model.SubjectSummary
+import io.github.bellsync.app.domain.model.TimetableClassItem
+import io.github.bellsync.app.domain.ocr.ParsedOcrClassDraft
+import io.github.bellsync.app.domain.timetable.TimeFormatters
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+class BellSyncRepository(
+    private val database: BellSyncDatabase
+) {
+    private val subjectDao = database.subjectDao()
+    private val timetableDao = database.timetableDao()
+    private val attendanceDao = database.attendanceDao()
+
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+    }
+
+    fun observeTimetableClasses(): Flow<List<TimetableClassItem>> =
+        timetableDao.observeAllWithSubject().map { list ->
+            list.map { row ->
+                TimetableClassItem(
+                    id = row.timetableClass.id,
+                    subjectId = row.subject.id,
+                    subjectName = row.subject.name,
+                    dayOfWeek = row.timetableClass.dayOfWeek,
+                    startMinutesOfDay = row.timetableClass.startMinutesOfDay,
+                    endMinutesOfDay = row.timetableClass.endMinutesOfDay,
+                    room = row.timetableClass.roomOverride ?: row.subject.room,
+                    faculty = row.timetableClass.facultyOverride ?: row.subject.facultyName,
+                    reminderOffsetMinutes = row.timetableClass.reminderOffsetMinutes,
+                    enabled = row.timetableClass.enabled,
+                    notes = row.timetableClass.notes
+                )
+            }
+        }
+
+    suspend fun getEnabledTimetableClasses(): List<TimetableClassItem> =
+        timetableDao.getEnabledWithSubject().map { row ->
+            TimetableClassItem(
+                id = row.timetableClass.id,
+                subjectId = row.subject.id,
+                subjectName = row.subject.name,
+                dayOfWeek = row.timetableClass.dayOfWeek,
+                startMinutesOfDay = row.timetableClass.startMinutesOfDay,
+                endMinutesOfDay = row.timetableClass.endMinutesOfDay,
+                room = row.timetableClass.roomOverride ?: row.subject.room,
+                faculty = row.timetableClass.facultyOverride ?: row.subject.facultyName,
+                reminderOffsetMinutes = row.timetableClass.reminderOffsetMinutes,
+                enabled = row.timetableClass.enabled,
+                notes = row.timetableClass.notes
+            )
+        }
+
+    suspend fun getTimetableClassById(id: Long): TimetableClassItem? {
+        val row = timetableDao.getByIdWithSubject(id) ?: return null
+        return TimetableClassItem(
+            id = row.timetableClass.id,
+            subjectId = row.subject.id,
+            subjectName = row.subject.name,
+            dayOfWeek = row.timetableClass.dayOfWeek,
+            startMinutesOfDay = row.timetableClass.startMinutesOfDay,
+            endMinutesOfDay = row.timetableClass.endMinutesOfDay,
+            room = row.timetableClass.roomOverride ?: row.subject.room,
+            faculty = row.timetableClass.facultyOverride ?: row.subject.facultyName,
+            reminderOffsetMinutes = row.timetableClass.reminderOffsetMinutes,
+            enabled = row.timetableClass.enabled,
+            notes = row.timetableClass.notes
+        )
+    }
+
+    fun observeAttendanceRecords(): Flow<List<AttendanceRecordItem>> =
+        attendanceDao.observeAll().map { rows ->
+            rows.map { it.toDomain() }
+        }
+
+    fun observeSubjectSummaries(defaultTargetPercentFlow: Flow<Int>): Flow<List<SubjectSummary>> =
+        combine(
+            subjectDao.observeAll(),
+            attendanceDao.observeAll(),
+            defaultTargetPercentFlow
+        ) { subjects, records, defaultTarget ->
+            val grouped = records.groupBy { it.subjectId }
+            subjects.map { subject ->
+                val subjectRecords = grouped[subject.id].orEmpty().map { it.toDomain() }
+                val counts = AttendanceCalculator.calculateCounts(subjectRecords)
+                val target = subject.attendanceTargetPercent ?: defaultTarget
+                SubjectSummary(
+                    subjectId = subject.id,
+                    subjectName = subject.name,
+                    faculty = subject.facultyName,
+                    room = subject.room,
+                    targetPercent = target,
+                    presentCount = counts.present,
+                    absentCount = counts.absent,
+                    pendingCount = counts.pending,
+                    cancelledCount = counts.cancelled,
+                    conductedCount = counts.conducted,
+                    percentage = counts.percentage,
+                    projection = AttendanceCalculator.calculateProjection(
+                        present = counts.present,
+                        conducted = counts.conducted,
+                        targetPercent = target
+                    )
+                )
+            }
+        }
+
+    suspend fun saveTimetableClasses(
+        editingClassId: Long?,
+        subjectName: String,
+        daysOfWeek: List<Int>,
+        startMinutesOfDay: Int,
+        endMinutesOfDay: Int,
+        room: String?,
+        faculty: String?,
+        reminderOffsetMinutes: Int,
+        enabled: Boolean,
+        notes: String?
+    ): List<Long> = database.withTransaction {
+        val cleanName = subjectName.trim()
+        val cleanRoom = room?.trim()?.takeIf { it.isNotBlank() }
+        val cleanFaculty = faculty?.trim()?.takeIf { it.isNotBlank() }
+        val cleanNotes = notes?.trim()?.takeIf { it.isNotBlank() }
+
+        val subjectId = getOrCreateSubject(cleanName, cleanFaculty, cleanRoom)
+
+        if (editingClassId != null) {
+            val primaryDay = daysOfWeek.first()
+            timetableDao.update(
+                TimetableClassEntity(
+                    id = editingClassId,
+                    subjectId = subjectId,
+                    dayOfWeek = primaryDay,
+                    startMinutesOfDay = startMinutesOfDay,
+                    endMinutesOfDay = endMinutesOfDay,
+                    roomOverride = cleanRoom,
+                    facultyOverride = cleanFaculty,
+                    reminderOffsetMinutes = reminderOffsetMinutes,
+                    enabled = enabled,
+                    notes = cleanNotes
+                )
+            )
+            val extraIds = daysOfWeek.drop(1).distinct().map { day ->
+                timetableDao.insert(
+                    TimetableClassEntity(
+                        subjectId = subjectId,
+                        dayOfWeek = day,
+                        startMinutesOfDay = startMinutesOfDay,
+                        endMinutesOfDay = endMinutesOfDay,
+                        roomOverride = cleanRoom,
+                        facultyOverride = cleanFaculty,
+                        reminderOffsetMinutes = reminderOffsetMinutes,
+                        enabled = enabled,
+                        notes = cleanNotes
+                    )
+                )
+            }
+            listOf(editingClassId) + extraIds
+        } else {
+            daysOfWeek.distinct().map { day ->
+                timetableDao.insert(
+                    TimetableClassEntity(
+                        subjectId = subjectId,
+                        dayOfWeek = day,
+                        startMinutesOfDay = startMinutesOfDay,
+                        endMinutesOfDay = endMinutesOfDay,
+                        roomOverride = cleanRoom,
+                        facultyOverride = cleanFaculty,
+                        reminderOffsetMinutes = reminderOffsetMinutes,
+                        enabled = enabled,
+                        notes = cleanNotes
+                    )
+                )
+            }
+        }
+    }
+
+    suspend fun saveOcrDrafts(
+        drafts: List<ParsedOcrClassDraft>,
+        defaultReminderOffsetMinutes: Int
+    ): List<Long> = database.withTransaction {
+        drafts.map { draft ->
+            val subjectId = getOrCreateSubject(
+                name = draft.subjectName.trim(),
+                faculty = draft.faculty?.trim()?.takeIf { it.isNotBlank() },
+                room = draft.room?.trim()?.takeIf { it.isNotBlank() }
+            )
+            timetableDao.insert(
+                TimetableClassEntity(
+                    subjectId = subjectId,
+                    dayOfWeek = draft.dayOfWeek,
+                    startMinutesOfDay = draft.startMinutesOfDay,
+                    endMinutesOfDay = draft.endMinutesOfDay,
+                    roomOverride = draft.room?.trim()?.takeIf { it.isNotBlank() },
+                    facultyOverride = draft.faculty?.trim()?.takeIf { it.isNotBlank() },
+                    reminderOffsetMinutes = defaultReminderOffsetMinutes,
+                    enabled = true
+                )
+            )
+        }
+    }
+
+    suspend fun duplicateClass(item: TimetableClassItem): Long = database.withTransaction {
+        timetableDao.insert(
+            TimetableClassEntity(
+                subjectId = item.subjectId,
+                dayOfWeek = item.dayOfWeek,
+                startMinutesOfDay = item.startMinutesOfDay,
+                endMinutesOfDay = item.endMinutesOfDay,
+                roomOverride = item.room,
+                facultyOverride = item.faculty,
+                reminderOffsetMinutes = item.reminderOffsetMinutes,
+                enabled = item.enabled,
+                notes = item.notes
+            )
+        )
+    }
+
+    suspend fun setClassEnabled(classId: Long, enabled: Boolean) {
+        val existing = timetableDao.getByIdWithSubject(classId)?.timetableClass ?: return
+        timetableDao.update(existing.copy(enabled = enabled))
+    }
+
+    suspend fun deleteClass(classId: Long) {
+        timetableDao.deleteById(classId)
+    }
+
+    suspend fun updateSubjectTarget(subjectId: Long, targetPercent: Int?) {
+        val subject = subjectDao.getById(subjectId) ?: return
+        subjectDao.update(subject.copy(attendanceTargetPercent = targetPercent?.coerceIn(1, 100)))
+    }
+
+    /**
+     * Ensures a PENDING record exists for this class occurrence if none has been recorded yet.
+     */
+    suspend fun ensurePendingAttendanceRecord(
+        timetableClassId: Long,
+        occurrenceDate: String
+    ) {
+        val existing = attendanceDao.getByClassAndDate(timetableClassId, occurrenceDate)
+        if (existing != null) return
+        val classItem = getTimetableClassById(timetableClassId) ?: return
+        attendanceDao.insertIgnore(
+            AttendanceRecordEntity(
+                timetableClassId = timetableClassId,
+                subjectId = classItem.subjectId,
+                subjectNameSnapshot = classItem.subjectName,
+                timeRangeSnapshot = TimeFormatters.formatTimeRange(
+                    classItem.startMinutesOfDay,
+                    classItem.endMinutesOfDay
+                ),
+                occurrenceDate = occurrenceDate,
+                status = AttendanceStatus.PENDING,
+                respondedAtEpochMillis = null,
+                manuallyEdited = false
+            )
+        )
+    }
+
+    /**
+     * Idempotently records attendance from a reminder prompt or notification action.
+     * Repeated taps update the existing record for (timetableClassId, occurrenceDate) without duplicates.
+     */
+    suspend fun recordPromptAttendance(
+        timetableClassId: Long,
+        occurrenceDate: String,
+        status: AttendanceStatus
+    ) = database.withTransaction {
+        val now = System.currentTimeMillis()
+        val existing = attendanceDao.getByClassAndDate(timetableClassId, occurrenceDate)
+        if (existing != null) {
+            attendanceDao.updateStatus(
+                id = existing.id,
+                status = status,
+                respondedAt = if (status == AttendanceStatus.PENDING) existing.respondedAtEpochMillis else now,
+                manuallyEdited = existing.manuallyEdited
+            )
+        } else {
+            val classItem = getTimetableClassById(timetableClassId)
+            val subjectName = classItem?.subjectName ?: "Class"
+            val timeRange = classItem?.let {
+                TimeFormatters.formatTimeRange(it.startMinutesOfDay, it.endMinutesOfDay)
+            } ?: ""
+            attendanceDao.insertIgnore(
+                AttendanceRecordEntity(
+                    timetableClassId = timetableClassId,
+                    subjectId = classItem?.subjectId,
+                    subjectNameSnapshot = subjectName,
+                    timeRangeSnapshot = timeRange,
+                    occurrenceDate = occurrenceDate,
+                    status = status,
+                    respondedAtEpochMillis = if (status == AttendanceStatus.PENDING) null else now,
+                    manuallyEdited = false
+                )
+            )
+        }
+    }
+
+    suspend fun editAttendanceRecord(recordId: Long, newStatus: AttendanceStatus) {
+        attendanceDao.updateStatus(
+            id = recordId,
+            status = newStatus,
+            respondedAt = System.currentTimeMillis(),
+            manuallyEdited = true
+        )
+    }
+
+    suspend fun exportBackupJson(): String {
+        val subjects = subjectDao.getAll()
+        val subjectMap = subjects.associateBy { it.id }
+        val classes = timetableDao.getAllWithSubject()
+        val records = attendanceDao.getAll()
+
+        val backup = BellSyncBackup(
+            exportedAtEpochMillis = System.currentTimeMillis(),
+            subjects = subjects.map {
+                BackupSubject(
+                    name = it.name,
+                    facultyName = it.facultyName,
+                    room = it.room,
+                    attendanceTargetPercent = it.attendanceTargetPercent
+                )
+            },
+            classes = classes.map { row ->
+                BackupTimetableClass(
+                    subjectName = row.subject.name,
+                    dayOfWeek = row.timetableClass.dayOfWeek,
+                    startMinutesOfDay = row.timetableClass.startMinutesOfDay,
+                    endMinutesOfDay = row.timetableClass.endMinutesOfDay,
+                    roomOverride = row.timetableClass.roomOverride,
+                    facultyOverride = row.timetableClass.facultyOverride,
+                    reminderOffsetMinutes = row.timetableClass.reminderOffsetMinutes,
+                    enabled = row.timetableClass.enabled,
+                    notes = row.timetableClass.notes
+                )
+            },
+            attendanceRecords = records.map { rec ->
+                BackupAttendanceRecord(
+                    subjectName = rec.subjectId?.let { subjectMap[it]?.name } ?: rec.subjectNameSnapshot,
+                    timeRangeSnapshot = rec.timeRangeSnapshot,
+                    occurrenceDate = rec.occurrenceDate,
+                    status = rec.status.name,
+                    respondedAtEpochMillis = rec.respondedAtEpochMillis,
+                    manuallyEdited = rec.manuallyEdited
+                )
+            }
+        )
+        return json.encodeToString(backup)
+    }
+
+    suspend fun importBackupJson(rawJson: String): Result<Int> = runCatching {
+        val backup = json.decodeFromString<BellSyncBackup>(rawJson)
+        database.withTransaction {
+            val subjectIdByName = mutableMapOf<String, Long>()
+            for (s in backup.subjects) {
+                val id = getOrCreateSubject(s.name, s.facultyName, s.room, s.attendanceTargetPercent)
+                subjectIdByName[s.name.lowercase()] = id
+            }
+            for (c in backup.classes) {
+                val subjectId = subjectIdByName[c.subjectName.lowercase()]
+                    ?: getOrCreateSubject(c.subjectName, c.facultyOverride, c.roomOverride)
+                timetableDao.insert(
+                    TimetableClassEntity(
+                        subjectId = subjectId,
+                        dayOfWeek = c.dayOfWeek.coerceIn(1, 7),
+                        startMinutesOfDay = c.startMinutesOfDay,
+                        endMinutesOfDay = c.endMinutesOfDay,
+                        roomOverride = c.roomOverride,
+                        facultyOverride = c.facultyOverride,
+                        reminderOffsetMinutes = c.reminderOffsetMinutes,
+                        enabled = c.enabled,
+                        notes = c.notes
+                    )
+                )
+            }
+            for (r in backup.attendanceRecords) {
+                val subjectId = subjectIdByName[r.subjectName.lowercase()]
+                val status = runCatching { AttendanceStatus.valueOf(r.status) }
+                    .getOrDefault(AttendanceStatus.PENDING)
+                attendanceDao.insertIgnore(
+                    AttendanceRecordEntity(
+                        timetableClassId = null,
+                        subjectId = subjectId,
+                        subjectNameSnapshot = r.subjectName,
+                        timeRangeSnapshot = r.timeRangeSnapshot,
+                        occurrenceDate = r.occurrenceDate,
+                        status = status,
+                        respondedAtEpochMillis = r.respondedAtEpochMillis,
+                        manuallyEdited = r.manuallyEdited
+                    )
+                )
+            }
+        }
+        backup.classes.size
+    }
+
+    suspend fun deleteAllData() {
+        database.withTransaction {
+            attendanceDao.deleteAll()
+            timetableDao.deleteAll()
+            subjectDao.deleteAll()
+        }
+    }
+
+    private suspend fun getOrCreateSubject(
+        name: String,
+        faculty: String?,
+        room: String?,
+        targetPercent: Int? = null
+    ): Long {
+        val existing = subjectDao.getByNameIgnoreCase(name)
+        if (existing != null) return existing.id
+        val insertedId = subjectDao.insert(
+            SubjectEntity(
+                name = name,
+                facultyName = faculty,
+                room = room,
+                attendanceTargetPercent = targetPercent
+            )
+        )
+        return if (insertedId != -1L) {
+            insertedId
+        } else {
+            subjectDao.getByNameIgnoreCase(name)!!.id
+        }
+    }
+
+    private fun AttendanceRecordEntity.toDomain(): AttendanceRecordItem =
+        AttendanceRecordItem(
+            id = id,
+            timetableClassId = timetableClassId,
+            subjectId = subjectId,
+            subjectName = subjectNameSnapshot,
+            timeRange = timeRangeSnapshot,
+            occurrenceDate = occurrenceDate,
+            status = status,
+            respondedAtEpochMillis = respondedAtEpochMillis,
+            manuallyEdited = manuallyEdited
+        )
+}

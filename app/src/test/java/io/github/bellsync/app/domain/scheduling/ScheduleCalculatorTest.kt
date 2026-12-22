@@ -1,0 +1,49 @@
+package io.github.bellsync.app.domain.scheduling
+
+import io.github.bellsync.app.domain.model.TimetableClassItem
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+class ScheduleCalculatorTest {
+
+    private val zone = ZoneId.of("UTC")
+
+    private fun sampleClass(dayOfWeek: Int, startMinutes: Int, offsetMinutes: Int) = TimetableClassItem(
+        id = 42L,
+        subjectId = 1L,
+        subjectName = "Physics",
+        dayOfWeek = dayOfWeek,
+        startMinutesOfDay = startMinutes,
+        endMinutesOfDay = startMinutes + 60,
+        room = null,
+        faculty = null,
+        reminderOffsetMinutes = offsetMinutes,
+        enabled = true,
+        notes = null
+    )
+
+    @Test
+    fun schedulesSameDayWhenTriggerIsInFuture() {
+        // Tuesday 2026-12-22 08:00 UTC
+        val now = ZonedDateTime.of(2026, 12, 22, 8, 0, 0, 0, zone)
+        val item = sampleClass(dayOfWeek = 2, startMinutes = 10 * 60, offsetMinutes = 10)
+
+        val occurrence = ScheduleCalculator.nextOccurrence(item, now)
+        assertEquals(LocalDate.of(2026, 12, 22), occurrence.occurrenceDate)
+        assertEquals(ZonedDateTime.of(2026, 12, 22, 9, 50, 0, 0, zone), occurrence.triggerTime)
+    }
+
+    @Test
+    fun schedulesNextWeekWhenTriggerAlreadyPassed() {
+        // Tuesday 2026-12-22 09:55 UTC (past 09:50 trigger)
+        val now = ZonedDateTime.of(2026, 12, 22, 9, 55, 0, 0, zone)
+        val item = sampleClass(dayOfWeek = 2, startMinutes = 10 * 60, offsetMinutes = 10)
+
+        val occurrence = ScheduleCalculator.nextOccurrence(item, now)
+        assertEquals(LocalDate.of(2026, 12, 29), occurrence.occurrenceDate)
+        assertEquals(ZonedDateTime.of(2026, 12, 29, 9, 50, 0, 0, zone), occurrence.triggerTime)
+    }
+}
