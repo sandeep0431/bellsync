@@ -94,11 +94,14 @@ class AlarmScheduler(
 
     private fun scheduleAlarmAt(triggerMillis: Long, pendingIntent: PendingIntent) {
         if (canScheduleExactAlarms()) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerMillis,
-                pendingIntent
+            val showIntent = PendingIntent.getActivity(
+                context,
+                0,
+                android.content.Intent(context, io.github.bellsync.app.MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            val alarmClockInfo = AlarmManager.AlarmClockInfo(triggerMillis, showIntent)
+            alarmManager.setAlarmClock(alarmClockInfo, pendingIntent)
         } else {
             alarmManager.setAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
@@ -106,6 +109,24 @@ class AlarmScheduler(
                 pendingIntent
             )
         }
+    }
+
+    fun scheduleTestAlarmInSeconds(seconds: Int = 10) {
+        val triggerMillis = System.currentTimeMillis() + seconds * 1000L
+        val todayIso = java.time.LocalDate.now().toString()
+        val intent = BellSyncAlarmReceiver.createIntent(
+            context = context,
+            timetableClassId = io.github.bellsync.app.popup.AttendancePromptActivity.TEST_CLASS_ID,
+            occurrenceDate = todayIso,
+            followUpCount = 0
+        )
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            TEST_ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        scheduleAlarmAt(triggerMillis, pendingIntent)
     }
 
     fun cancelClassAlarm(classId: Long) {
@@ -129,6 +150,7 @@ class AlarmScheduler(
 
     companion object {
         const val FOLLOW_UP_DELAY_MINUTES = 5L
+        private const val TEST_ALARM_REQUEST_CODE = 999_999
     }
 
     suspend fun reconcileAllAlarms() {

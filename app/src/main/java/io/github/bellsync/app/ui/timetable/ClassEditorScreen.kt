@@ -327,6 +327,43 @@ fun ClassEditorScreen(
                         )
                     }
                 }
+                val previewTrigger = remember(selectedDays, startMinutes, endMinutes, reminderOffset, enabled) {
+                    if (!enabled || selectedDays.isEmpty() || startMinutes >= endMinutes) {
+                        null
+                    } else {
+                        val now = java.time.ZonedDateTime.now()
+                        selectedDays.map { day ->
+                            val temp = TimetableClassItem(
+                                id = -1L,
+                                subjectId = -1L,
+                                subjectName = subjectName.ifBlank { "Class" },
+                                dayOfWeek = day,
+                                startMinutesOfDay = startMinutes,
+                                endMinutesOfDay = endMinutes,
+                                room = null,
+                                faculty = null,
+                                reminderOffsetMinutes = reminderOffset,
+                                enabled = true,
+                                notes = null
+                            )
+                            io.github.bellsync.app.domain.scheduling.ScheduleCalculator.nextOccurrence(temp, now)
+                        }.minByOrNull { it.triggerTime }
+                    }
+                }
+                if (previewTrigger != null) {
+                    val isToday = previewTrigger.occurrenceDate == java.time.LocalDate.now()
+                    val dayLabel = if (isToday) "Today" else previewTrigger.occurrenceDate.format(
+                        java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d")
+                    )
+                    val timeLabel = previewTrigger.triggerTime.format(
+                        java.time.format.DateTimeFormatter.ofPattern("h:mm a")
+                    )
+                    Text(
+                        text = "Next alarm: $dayLabel at $timeLabel",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
 
             Row(

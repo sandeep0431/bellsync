@@ -246,6 +246,28 @@ fun SettingsScreen(
                     ) {
                         Text("Test silent popup now")
                     }
+                    OutlinedButton(
+                        onClick = {
+                            alarmScheduler.scheduleTestAlarmInSeconds(10)
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Real alarm set for 10 seconds — lock phone or switch apps!")
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 44.dp),
+                        shape = CircleShape
+                    ) {
+                        Text("Test real alarm in 10 seconds")
+                    }
+                    val lastDiag = remember(refreshTick) {
+                        io.github.bellsync.app.platform.receiver.BellSyncAlarmReceiver.getLastDiagnostic(context)
+                    }
+                    Text(
+                        text = "Last alarm: $lastDiag",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -309,6 +331,21 @@ fun SettingsScreen(
                             }
                         }
                     )
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.parse("package:${context.packageName}")
+                                }
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 44.dp),
+                        shape = CircleShape
+                    ) {
+                        Text("Open App info (restricted settings / battery)")
+                    }
                 }
             }
 
