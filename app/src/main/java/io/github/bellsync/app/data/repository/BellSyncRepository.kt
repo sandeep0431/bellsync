@@ -544,16 +544,29 @@ class BellSyncRepository(
 
         var added = 0
         var skippedDup = 0
-        for (c in classes) {
+        var skippedInvalid = 0
+        for (c in classes.take(500)) {
+            val cleanName = c.subjectName.trim().take(120)
+            if (cleanName.isBlank() ||
+                c.startMinutesOfDay !in 0..1439 ||
+                c.endMinutesOfDay !in 1..1439 ||
+                c.startMinutesOfDay >= c.endMinutesOfDay
+            ) {
+                skippedInvalid++
+                continue
+            }
             val day = c.dayOfWeek.coerceIn(1, 7)
-            val key = SlotKey(c.subjectName.trim().lowercase(), day, c.startMinutesOfDay, c.endMinutesOfDay)
+            val key = SlotKey(cleanName.lowercase(), day, c.startMinutesOfDay, c.endMinutesOfDay)
             if (key in existingKeys) {
                 skippedDup++
                 continue
             }
             existingKeys += key
+            val cleanRoom = c.roomOverride?.trim()?.take(60)?.takeIf { it.isNotBlank() }
+            val cleanFaculty = c.facultyOverride?.trim()?.take(100)?.takeIf { it.isNotBlank() }
+            val cleanNotes = c.notes?.trim()?.take(500)?.takeIf { it.isNotBlank() }
             val subjectId = subjectIdByName[key.subject]
-                ?: getOrCreateSubject(c.subjectName, c.facultyOverride, c.roomOverride).also {
+                ?: getOrCreateSubject(cleanName, cleanFaculty, cleanRoom).also {
                     subjectIdByName[key.subject] = it
                 }
             timetableDao.insert(
@@ -562,16 +575,20 @@ class BellSyncRepository(
                     dayOfWeek = day,
                     startMinutesOfDay = c.startMinutesOfDay,
                     endMinutesOfDay = c.endMinutesOfDay,
-                    roomOverride = c.roomOverride,
-                    facultyOverride = c.facultyOverride,
-                    reminderOffsetMinutes = c.reminderOffsetMinutes,
+                    roomOverride = cleanRoom,
+                    facultyOverride = cleanFaculty,
+                    reminderOffsetMinutes = c.reminderOffsetMinutes.coerceIn(-60, 60),
                     enabled = c.enabled,
-                    notes = c.notes
+                    notes = cleanNotes
                 )
             )
             added++
         }
-        TimetableImportResult(added = added, skippedDuplicates = skippedDup)
+        TimetableImportResult(
+            added = added,
+            skippedDuplicates = skippedDup,
+            skippedInvalid = skippedInvalid
+        )
     }
 
     suspend fun deleteAllData() {

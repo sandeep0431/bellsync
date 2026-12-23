@@ -140,23 +140,35 @@ fun SettingsScreen(
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use {
-                    it.readText()
-                }
-                if (raw != null) {
-                    onImportJson(raw) { result ->
-                        scope.launch {
-                            result.fold(
-                                onSuccess = { count ->
-                                    snackbarHostState.showSnackbar("Imported $count classes")
-                                },
-                                onFailure = {
-                                    snackbarHostState.showSnackbar("Invalid backup file")
-                                }
-                            )
-                        }
+                val readResult = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        io.github.bellsync.app.platform.preset.TimetablePresetFetcher.readBoundedUtf8(
+                            stream,
+                            2 * 1024 * 1024
+                        )
                     }
                 }
+                readResult.fold(
+                    onSuccess = { raw ->
+                        if (raw != null) {
+                            onImportJson(raw) { result ->
+                                scope.launch {
+                                    result.fold(
+                                        onSuccess = { count ->
+                                            snackbarHostState.showSnackbar("Imported $count classes")
+                                        },
+                                        onFailure = {
+                                            snackbarHostState.showSnackbar("Invalid backup file")
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    onFailure = { err ->
+                        snackbarHostState.showSnackbar(err.localizedMessage ?: "File is too large or unreadable")
+                    }
+                )
             }
         }
     }
@@ -194,24 +206,36 @@ fun SettingsScreen(
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use {
-                    it.readText()
-                }
-                if (raw != null) {
-                    onImportTimetableFile(raw) { result ->
-                        scope.launch {
-                            result.fold(
-                                onSuccess = { summary ->
-                                    val dupText = if (summary.skippedDuplicates > 0) " (${summary.skippedDuplicates} duplicate skipped)" else ""
-                                    snackbarHostState.showSnackbar("Added ${summary.added} classes$dupText")
-                                },
-                                onFailure = { err ->
-                                    snackbarHostState.showSnackbar(err.localizedMessage ?: "Invalid JSON/CSV file")
-                                }
-                            )
-                        }
+                val readResult = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        io.github.bellsync.app.platform.preset.TimetablePresetFetcher.readBoundedUtf8(
+                            stream,
+                            2 * 1024 * 1024
+                        )
                     }
                 }
+                readResult.fold(
+                    onSuccess = { raw ->
+                        if (raw != null) {
+                            onImportTimetableFile(raw) { result ->
+                                scope.launch {
+                                    result.fold(
+                                        onSuccess = { summary ->
+                                            val dupText = if (summary.skippedDuplicates > 0) " (${summary.skippedDuplicates} duplicate skipped)" else ""
+                                            snackbarHostState.showSnackbar("Added ${summary.added} classes$dupText")
+                                        },
+                                        onFailure = { err ->
+                                            snackbarHostState.showSnackbar(err.localizedMessage ?: "Invalid JSON/CSV file")
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    onFailure = { err ->
+                        snackbarHostState.showSnackbar(err.localizedMessage ?: "File is too large or unreadable")
+                    }
+                )
             }
         }
     }

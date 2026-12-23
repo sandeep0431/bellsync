@@ -16,12 +16,15 @@ data class CsvParseResult(
  */
 object TimetableCsvParser {
 
+    private const val MAX_CSV_ROWS = 500
+
     fun parse(rawCsv: String, defaultOffsetMinutes: Int = -5): CsvParseResult {
         val lines = rawCsv
             .removePrefix("\uFEFF") // Strip UTF-8 BOM from Excel exports
             .lineSequence()
             .map { it.trim() }
             .filter { it.isNotBlank() }
+            .take(MAX_CSV_ROWS + 1)
             .toList()
 
         if (lines.isEmpty()) return CsvParseResult(emptyList(), 0)
@@ -126,12 +129,22 @@ object TimetableCsvParser {
         return "%02d:%02d".format(clamped / 60, clamped % 60)
     }
 
-    private fun escapeCsv(value: String): String =
-        if (value.contains(',') || value.contains('"') || value.contains('\n')) {
-            "\"${value.replace("\"", "\"\"")}\""
+    private fun escapeCsv(value: String): String {
+        // Prevent CSV / Excel formula injection by prefixing formula-trigger characters.
+        val neutralized = if (
+            value.isNotEmpty() &&
+            (value[0] == '=' || value[0] == '+' || value[0] == '-' || value[0] == '@' || value[0] == '\t' || value[0] == '\r')
+        ) {
+            "'$value"
         } else {
             value
         }
+        return if (neutralized.contains(',') || neutralized.contains('"') || neutralized.contains('\n')) {
+            "\"${neutralized.replace("\"", "\"\"")}\""
+        } else {
+            neutralized
+        }
+    }
 
     internal fun splitCsvLine(line: String): List<String> {
         val result = mutableListOf<String>()
