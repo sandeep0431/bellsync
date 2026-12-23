@@ -5,6 +5,8 @@ import io.github.bellsync.app.data.backup.BackupAttendanceRecord
 import io.github.bellsync.app.data.backup.BackupSubject
 import io.github.bellsync.app.data.backup.BackupTimetableClass
 import io.github.bellsync.app.data.backup.BellSyncBackup
+import io.github.bellsync.app.data.backup.DaysScheduleConverter
+import io.github.bellsync.app.data.backup.DaysScheduleTimetable
 import io.github.bellsync.app.data.local.database.BellSyncDatabase
 import io.github.bellsync.app.data.local.entity.AttendanceRecordEntity
 import io.github.bellsync.app.data.local.entity.AttendanceStatus
@@ -465,31 +467,41 @@ class BellSyncRepository(
         val trimmed = rawText.removePrefix("\uFEFF").trim()
         if (trimmed.isEmpty()) error("File is empty")
         if (trimmed.startsWith("{")) {
-            val backup = json.decodeFromString<BellSyncBackup>(trimmed)
-            val summary = importClassesDeduplicated(backup.classes, backup.subjects)
-            if (backup.attendanceRecords.isNotEmpty()) {
-                database.withTransaction {
-                    val subjectIdByName = subjectDao.getAll().associate { it.name.lowercase() to it.id }
-                    for (r in backup.attendanceRecords) {
-                        val subjectId = subjectIdByName[r.subjectName.lowercase()]
-                        val status = runCatching { AttendanceStatus.valueOf(r.status) }
-                            .getOrDefault(AttendanceStatus.PENDING)
-                        attendanceDao.insertIgnore(
-                            AttendanceRecordEntity(
-                                timetableClassId = null,
-                                subjectId = subjectId,
-                                subjectNameSnapshot = r.subjectName,
-                                timeRangeSnapshot = r.timeRangeSnapshot,
-                                occurrenceDate = r.occurrenceDate,
-                                status = status,
-                                respondedAtEpochMillis = r.respondedAtEpochMillis,
-                                manuallyEdited = r.manuallyEdited
+            if (trimmed.contains("\"days_schedule\"")) {
+                val schedule = json.decodeFromString<DaysScheduleTimetable>(trimmed)
+                val converted = DaysScheduleConverter.convert(schedule, defaultOffsetMinutes)
+                if (converted.classes.isEmpty()) {
+                    error("No class entries found in days_schedule")
+                }
+                val summary = importClassesDeduplicated(converted.classes)
+                summary.copy(skippedInvalid = converted.skippedInvalidSlots)
+            } else {
+                val backup = json.decodeFromString<BellSyncBackup>(trimmed)
+                val summary = importClassesDeduplicated(backup.classes, backup.subjects)
+                if (backup.attendanceRecords.isNotEmpty()) {
+                    database.withTransaction {
+                        val subjectIdByName = subjectDao.getAll().associate { it.name.lowercase() to it.id }
+                        for (r in backup.attendanceRecords) {
+                            val subjectId = subjectIdByName[r.subjectName.lowercase()]
+                            val status = runCatching { AttendanceStatus.valueOf(r.status) }
+                                .getOrDefault(AttendanceStatus.PENDING)
+                            attendanceDao.insertIgnore(
+                                AttendanceRecordEntity(
+                                    timetableClassId = null,
+                                    subjectId = subjectId,
+                                    subjectNameSnapshot = r.subjectName,
+                                    timeRangeSnapshot = r.timeRangeSnapshot,
+                                    occurrenceDate = r.occurrenceDate,
+                                    status = status,
+                                    respondedAtEpochMillis = r.respondedAtEpochMillis,
+                                    manuallyEdited = r.manuallyEdited
+                                )
                             )
-                        )
+                        }
                     }
                 }
+                summary
             }
-            summary
         } else {
             val csvResult = io.github.bellsync.app.domain.timetable.TimetableCsvParser.parse(
                 rawCsv = trimmed,

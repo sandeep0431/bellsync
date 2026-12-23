@@ -1,0 +1,272 @@
+{
+  "title": "Time table for CSE-B (5th Sem)",
+  "source": "User-provided timetable image",
+  "days": [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday"
+  ],
+  "time_slots": [
+    {
+      "start": "09:00",
+      "end": "10:00",
+      "label": "9AM-10AM"
+    },
+    {
+      "start": "10:00",
+      "end": "11:00",
+      "label": "10AM-11AM"
+    },
+    {
+      "start": "11:00",
+      "end": "12:00",
+      "label": "11AM-12PM"
+    },
+    {
+      "start": "12:00",
+      "end": "13:00",
+      "label": "12PM-1PM"
+    },
+    {
+      "start": "14:00",
+      "end": "15:00",
+      "label": "2PM-3PM"
+    },
+    {
+      "start": "15:00",
+      "end": "16:00",
+      "label": "3PM-4PM"
+    },
+    {
+      "start": "16:00",
+      "end": "17:00",
+      "label": "4PM-5PM"
+    }
+  ],
+  "days_schedule": {
+    "Monday": [
+      {
+        "start": "09:00",
+        "end": "10:00",
+        "subject": "FREE"
+      },
+      {
+        "start": "10:00",
+        "end": "11:00",
+        "subject": "AI&ML",
+        "faculty": "GFb",
+        "room": "B-205"
+      },
+      {
+        "start": "11:00",
+        "end": "12:00",
+        "subject": "DMDW",
+        "faculty": "BN",
+        "room": "B-205"
+      },
+      {
+        "start": "12:00",
+        "end": "13:00",
+        "subject": "TOC",
+        "faculty": "GFb",
+        "room": "B-205"
+      },
+      {
+        "start": "14:00",
+        "end": "15:00",
+        "subject": "FREE"
+      },
+      {
+        "start": "15:00",
+        "end": "17:00",
+        "subject": "FREE / Seminar",
+        "details_as_shown": [
+          "FREE",
+          "Seminar- SPS-CS208"
+        ],
+        "note": "The image shows FREE in the upper cell and 'Seminar- SPS-CS208' in the lower cell across the 3PM-5PM area; the exact intended interpretation is visually ambiguous."
+      }
+    ],
+    "Tuesday": [
+      {
+        "start": "09:00",
+        "end": "10:00",
+        "subject": "PE",
+        "room": "B-205"
+      },
+      {
+        "start": "10:00",
+        "end": "11:00",
+        "subject": "OS",
+        "faculty": "SP",
+        "room": "B-205"
+      },
+      {
+        "start": "11:00",
+        "end": "13:00",
+        "subject": "Seminar",
+        "details_as_shown": [
+          "Seminar- KKS-CS208",
+          "AI & ML Lab- GRS,GF3"
+        ],
+        "note": "The image displays the seminar and AI & ML Lab text in stacked cells over the same 11AM-1PM span; both are retained rather than guessing which is the intended entry."
+      },
+      {
+        "start": "14:00",
+        "end": "15:00",
+        "subject": "FREE"
+      },
+      {
+        "start": "15:00",
+        "end": "17:00",
+        "subject": "FREE / OS Lab",
+        "details_as_shown": [
+          "FREE",
+          "OS Lab-SKN,GFS-CS107"
+        ],
+        "note": "The image displays FREE and OS Lab text in stacked cells over the 3PM-5PM area."
+      }
+    ],
+    "Wednesday": [
+      {
+        "start": "09:00",
+        "end": "11:00",
+        "subject": "TOC Lab",
+        "details_as_shown": [
+          "TOC Lab-BN,GF2-CS205",
+          "FREE"
+        ],
+        "note": "The image shows TOC Lab in the upper cell and FREE in the lower cell across 9AM-11AM."
+      },
+      {
+        "start": "11:00",
+        "end": "12:00",
+        "subject": "OS",
+        "faculty": "SP",
+        "room": "B-205"
+      },
+      {
+        "start": "12:00",
+        "end": "13:00",
+        "subject": "DMDW",
+        "faculty": "BN",
+        "room": "B-205"
+      },
+      {
+        "start": "14:00",
+        "end": "16:00",
+        "subject": "ISE",
+        "room": "B-205"
+      },
+      {
+        "start": "16:00",
+        "end": "17:00",
+        "subject": "PE",
+        "room": "B-205"
+      }
+    ],
+    "Thursday": [
+      {
+        "start": "09:00",
+        "end": "11:00",
+        "subject": "FREE",
+        "details_as_shown": [
+          "FREE",
+          "FREE"
+        ],
+        "note": "Both stacked cells are marked FREE."
+      },
+      {
+        "start": "11:00",
+        "end": "13:00",
+        "subject": "OS Lab / TOC Lab",
+        "details_as_shown": [
+          "OS Lab- SP,GF5-CS205",
+          "TOC Lab-BN,GF2-CS205"
+        ],
+        "note": "The image shows OS Lab and TOC Lab in stacked cells over the same 11AM-1PM span."
+      },
+      {
+        "start": "14:00",
+        "end": "15:00",
+        "subject": "AI&ML",
+        "faculty": "GFb",
+        "room": "B-205"
+      },
+      {
+        "start": "15:00",
+        "end": "17:00",
+        "subject": "TOC",
+        "faculty": "GFb",
+        "room": "B-205"
+      }
+    ],
+    "Friday": [
+      {
+        "start": "09:00",
+        "end": "10:00",
+        "subject": "DMDW",
+        "faculty": "BN",
+        "room": "B-205"
+      },
+      {
+        "start": "10:00",
+        "end": "11:00",
+        "subject": "OS",
+        "faculty": "SP",
+        "room": "B-205"
+      },
+      {
+        "start": "11:00",
+        "end": "13:00",
+        "subject": "AI&ML Lab",
+        "details_as_shown": [
+          "AI&ML Lab- GRS,GF3 CS-106",
+          "FREE"
+        ],
+        "note": "The image shows AI&ML Lab in the upper cell and FREE in the lower cell across 11AM-1PM."
+      },
+      {
+        "start": "14:00",
+        "end": "15:00",
+        "subject": "ISE",
+        "room": "B-205"
+      },
+      {
+        "start": "15:00",
+        "end": "16:00",
+        "subject": "ED",
+        "room": "B-205"
+      },
+      {
+        "start": "16:00",
+        "end": "17:00",
+        "subject": "AI&ML",
+        "faculty": "GFb",
+        "room": "B-205"
+      }
+    ],
+    "Saturday": [
+      {
+        "start": "09:00",
+        "end": "17:00",
+        "subject": "FREE"
+      }
+    ],
+    "Sunday": [
+      {
+        "start": "09:00",
+        "end": "17:00",
+        "subject": "FREE"
+      }
+    ]
+  },
+  "important_notes": [
+    "The timetable image has no 1PM-2PM column; the displayed schedule jumps from 12PM-1PM to 2PM-3PM. This JSON preserves that gap and does not invent a 1PM-2PM slot.",
+    "Where the image contains stacked text in a merged time range, the original visible text is preserved in details_as_shown and the ambiguity is documented in note."
+  ]
+}
