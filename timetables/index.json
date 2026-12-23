@@ -1,0 +1,10 @@
+{
+  "presets": [
+    {
+      "id": "sample-cse",
+      "name": "Sample CSE Timetable",
+      "description": "Demo Mon–Fri schedule you can replace with your own section JSON/CSV in timetables/.",
+      "url": "https://raw.githubusercontent.com/sandeep0431/bellsync/main/timetables/sample-cse.json"
+    }
+  ]
+}

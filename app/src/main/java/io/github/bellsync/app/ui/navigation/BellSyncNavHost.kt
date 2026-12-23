@@ -322,7 +322,12 @@ fun BellSyncAppScaffold(viewModel: BellSyncViewModel) {
                     onSetTargetPercent = viewModel::setTargetAttendancePercent,
                     onSetHolidayForDate = viewModel::setHolidayForDate,
                     onExportJson = viewModel::exportBackupJson,
+                    onExportTimetableJson = viewModel::exportTimetableOnlyJson,
+                    onExportCsv = viewModel::exportTimetableCsv,
                     onImportJson = viewModel::importBackupJson,
+                    onImportTimetableFile = viewModel::importTimetableFile,
+                    onFetchPresets = viewModel::fetchOnlinePresets,
+                    onImportPreset = viewModel::importOnlinePreset,
                     onDeleteAllData = viewModel::deleteAllData,
                     onOpenAbout = { navController.navigate(BellSyncRoutes.ABOUT) }
                 )

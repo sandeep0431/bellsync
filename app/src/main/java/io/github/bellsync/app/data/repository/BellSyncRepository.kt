@@ -22,6 +22,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+data class TimetableImportResult(
+    val added: Int,
+    val skippedDuplicates: Int,
+    val skippedInvalid: Int = 0
+)
+
 class BellSyncRepository(
     private val database: BellSyncDatabase
 ) {
@@ -375,31 +381,62 @@ class BellSyncRepository(
         return json.encodeToString(backup)
     }
 
+    suspend fun exportTimetableOnlyJson(): String {
+        val subjects = subjectDao.getAll()
+        val classes = timetableDao.getAllWithSubject()
+
+        val backup = BellSyncBackup(
+            exportedAtEpochMillis = System.currentTimeMillis(),
+            subjects = subjects.map {
+                BackupSubject(
+                    name = it.name,
+                    facultyName = it.facultyName,
+                    room = it.room,
+                    attendanceTargetPercent = it.attendanceTargetPercent
+                )
+            },
+            classes = classes.map { row ->
+                BackupTimetableClass(
+                    subjectName = row.subject.name,
+                    dayOfWeek = row.timetableClass.dayOfWeek,
+                    startMinutesOfDay = row.timetableClass.startMinutesOfDay,
+                    endMinutesOfDay = row.timetableClass.endMinutesOfDay,
+                    roomOverride = row.timetableClass.roomOverride,
+                    facultyOverride = row.timetableClass.facultyOverride,
+                    reminderOffsetMinutes = row.timetableClass.reminderOffsetMinutes,
+                    enabled = row.timetableClass.enabled,
+                    notes = row.timetableClass.notes
+                )
+            },
+            attendanceRecords = emptyList()
+        )
+        return json.encodeToString(backup)
+    }
+
+    suspend fun exportTimetableCsv(): String {
+        val classes = timetableDao.getAllWithSubject().map { row ->
+            TimetableClassItem(
+                id = row.timetableClass.id,
+                subjectId = row.subject.id,
+                subjectName = row.subject.name,
+                dayOfWeek = row.timetableClass.dayOfWeek,
+                startMinutesOfDay = row.timetableClass.startMinutesOfDay,
+                endMinutesOfDay = row.timetableClass.endMinutesOfDay,
+                room = row.timetableClass.roomOverride ?: row.subject.room,
+                faculty = row.timetableClass.facultyOverride ?: row.subject.facultyName,
+                reminderOffsetMinutes = row.timetableClass.reminderOffsetMinutes,
+                enabled = row.timetableClass.enabled,
+                notes = row.timetableClass.notes
+            )
+        }
+        return io.github.bellsync.app.domain.timetable.TimetableCsvParser.export(classes)
+    }
+
     suspend fun importBackupJson(rawJson: String): Result<Int> = runCatching {
         val backup = json.decodeFromString<BellSyncBackup>(rawJson)
+        val summary = importClassesDeduplicated(backup.classes, backup.subjects)
         database.withTransaction {
-            val subjectIdByName = mutableMapOf<String, Long>()
-            for (s in backup.subjects) {
-                val id = getOrCreateSubject(s.name, s.facultyName, s.room, s.attendanceTargetPercent)
-                subjectIdByName[s.name.lowercase()] = id
-            }
-            for (c in backup.classes) {
-                val subjectId = subjectIdByName[c.subjectName.lowercase()]
-                    ?: getOrCreateSubject(c.subjectName, c.facultyOverride, c.roomOverride)
-                timetableDao.insert(
-                    TimetableClassEntity(
-                        subjectId = subjectId,
-                        dayOfWeek = c.dayOfWeek.coerceIn(1, 7),
-                        startMinutesOfDay = c.startMinutesOfDay,
-                        endMinutesOfDay = c.endMinutesOfDay,
-                        roomOverride = c.roomOverride,
-                        facultyOverride = c.facultyOverride,
-                        reminderOffsetMinutes = c.reminderOffsetMinutes,
-                        enabled = c.enabled,
-                        notes = c.notes
-                    )
-                )
-            }
+            val subjectIdByName = subjectDao.getAll().associate { it.name.lowercase() to it.id }
             for (r in backup.attendanceRecords) {
                 val subjectId = subjectIdByName[r.subjectName.lowercase()]
                 val status = runCatching { AttendanceStatus.valueOf(r.status) }
@@ -418,7 +455,111 @@ class BellSyncRepository(
                 )
             }
         }
-        backup.classes.size
+        summary.added
+    }
+
+    suspend fun importTimetableAuto(
+        rawText: String,
+        defaultOffsetMinutes: Int = -5
+    ): Result<TimetableImportResult> = runCatching {
+        val trimmed = rawText.removePrefix("\uFEFF").trim()
+        if (trimmed.isEmpty()) error("File is empty")
+        if (trimmed.startsWith("{")) {
+            val backup = json.decodeFromString<BellSyncBackup>(trimmed)
+            val summary = importClassesDeduplicated(backup.classes, backup.subjects)
+            if (backup.attendanceRecords.isNotEmpty()) {
+                database.withTransaction {
+                    val subjectIdByName = subjectDao.getAll().associate { it.name.lowercase() to it.id }
+                    for (r in backup.attendanceRecords) {
+                        val subjectId = subjectIdByName[r.subjectName.lowercase()]
+                        val status = runCatching { AttendanceStatus.valueOf(r.status) }
+                            .getOrDefault(AttendanceStatus.PENDING)
+                        attendanceDao.insertIgnore(
+                            AttendanceRecordEntity(
+                                timetableClassId = null,
+                                subjectId = subjectId,
+                                subjectNameSnapshot = r.subjectName,
+                                timeRangeSnapshot = r.timeRangeSnapshot,
+                                occurrenceDate = r.occurrenceDate,
+                                status = status,
+                                respondedAtEpochMillis = r.respondedAtEpochMillis,
+                                manuallyEdited = r.manuallyEdited
+                            )
+                        )
+                    }
+                }
+            }
+            summary
+        } else {
+            val csvResult = io.github.bellsync.app.domain.timetable.TimetableCsvParser.parse(
+                rawCsv = trimmed,
+                defaultOffsetMinutes = defaultOffsetMinutes
+            )
+            if (csvResult.classes.isEmpty()) {
+                error("No valid timetable rows found. Expected columns: Subject,Day,Start,End,Room,Faculty")
+            }
+            val summary = importClassesDeduplicated(csvResult.classes)
+            summary.copy(skippedInvalid = csvResult.skippedRows)
+        }
+    }
+
+    suspend fun importClassesDeduplicated(
+        classes: List<BackupTimetableClass>,
+        subjects: List<BackupSubject> = emptyList()
+    ): TimetableImportResult = database.withTransaction {
+        val subjectIdByName = subjectDao.getAll().associate { it.name.lowercase() to it.id }.toMutableMap()
+        for (s in subjects) {
+            val key = s.name.lowercase()
+            if (key !in subjectIdByName) {
+                subjectIdByName[key] = getOrCreateSubject(
+                    s.name,
+                    s.facultyName,
+                    s.room,
+                    s.attendanceTargetPercent
+                )
+            }
+        }
+
+        data class SlotKey(val subject: String, val day: Int, val start: Int, val end: Int)
+        val existingKeys = timetableDao.getAllWithSubject().map { row ->
+            SlotKey(
+                subject = row.subject.name.trim().lowercase(),
+                day = row.timetableClass.dayOfWeek,
+                start = row.timetableClass.startMinutesOfDay,
+                end = row.timetableClass.endMinutesOfDay
+            )
+        }.toMutableSet()
+
+        var added = 0
+        var skippedDup = 0
+        for (c in classes) {
+            val day = c.dayOfWeek.coerceIn(1, 7)
+            val key = SlotKey(c.subjectName.trim().lowercase(), day, c.startMinutesOfDay, c.endMinutesOfDay)
+            if (key in existingKeys) {
+                skippedDup++
+                continue
+            }
+            existingKeys += key
+            val subjectId = subjectIdByName[key.subject]
+                ?: getOrCreateSubject(c.subjectName, c.facultyOverride, c.roomOverride).also {
+                    subjectIdByName[key.subject] = it
+                }
+            timetableDao.insert(
+                TimetableClassEntity(
+                    subjectId = subjectId,
+                    dayOfWeek = day,
+                    startMinutesOfDay = c.startMinutesOfDay,
+                    endMinutesOfDay = c.endMinutesOfDay,
+                    roomOverride = c.roomOverride,
+                    facultyOverride = c.facultyOverride,
+                    reminderOffsetMinutes = c.reminderOffsetMinutes,
+                    enabled = c.enabled,
+                    notes = c.notes
+                )
+            )
+            added++
+        }
+        TimetableImportResult(added = added, skippedDuplicates = skippedDup)
     }
 
     suspend fun deleteAllData() {

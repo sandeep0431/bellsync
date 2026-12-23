@@ -84,7 +84,12 @@ fun SettingsScreen(
     onSetTargetPercent: (Int) -> Unit,
     onSetHolidayForDate: (String, Boolean) -> Unit,
     onExportJson: suspend () -> String,
+    onExportTimetableJson: suspend () -> String,
+    onExportCsv: suspend () -> String,
     onImportJson: (String, (Result<Int>) -> Unit) -> Unit,
+    onImportTimetableFile: (String, (Result<io.github.bellsync.app.data.repository.TimetableImportResult>) -> Unit) -> Unit,
+    onFetchPresets: ((Result<List<io.github.bellsync.app.platform.preset.TimetablePreset>>) -> Unit) -> Unit,
+    onImportPreset: (io.github.bellsync.app.platform.preset.TimetablePreset, (Result<io.github.bellsync.app.data.repository.TimetableImportResult>) -> Unit) -> Unit,
     onDeleteAllData: (() -> Unit) -> Unit,
     onOpenAbout: () -> Unit
 ) {
@@ -95,6 +100,10 @@ fun SettingsScreen(
 
     var refreshTick by remember { mutableIntStateOf(0) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showPresetDialog by remember { mutableStateOf(false) }
+    var isLoadingPresets by remember { mutableStateOf(false) }
+    var presetError by remember { mutableStateOf<String?>(null) }
+    var loadedPresets by remember { mutableStateOf<List<io.github.bellsync.app.platform.preset.TimetablePreset>>(emptyList()) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -143,6 +152,61 @@ fun SettingsScreen(
                                 },
                                 onFailure = {
                                     snackbarHostState.showSnackbar("Invalid backup file")
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val exportTimetableJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val payload = onExportTimetableJson()
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(payload.toByteArray(Charsets.UTF_8))
+                }
+                snackbarHostState.showSnackbar("Timetable JSON exported (no attendance)")
+            }
+        }
+    }
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val payload = onExportCsv()
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(payload.toByteArray(Charsets.UTF_8))
+                }
+                snackbarHostState.showSnackbar("Timetable CSV exported for Excel/Sheets")
+            }
+        }
+    }
+
+    val importTimetableFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use {
+                    it.readText()
+                }
+                if (raw != null) {
+                    onImportTimetableFile(raw) { result ->
+                        scope.launch {
+                            result.fold(
+                                onSuccess = { summary ->
+                                    val dupText = if (summary.skippedDuplicates > 0) " (${summary.skippedDuplicates} duplicate skipped)" else ""
+                                    snackbarHostState.showSnackbar("Added ${summary.added} classes$dupText")
+                                },
+                                onFailure = { err ->
+                                    snackbarHostState.showSnackbar(err.localizedMessage ?: "Invalid JSON/CSV file")
                                 }
                             )
                         }
@@ -450,6 +514,71 @@ fun SettingsScreen(
 
             item {
                 SettingsSection(
+                    title = "Share & import timetable",
+                    icon = Icons.Outlined.CalendarMonth
+                ) {
+                    Text(
+                        text = "Share a clean timetable file (without personal attendance) as JSON or CSV for Excel/Google Sheets, or load a preset from GitHub.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { exportTimetableJsonLauncher.launch("bellsync-timetable.json") },
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 44.dp),
+                            shape = CircleShape
+                        ) {
+                            Text("Share JSON")
+                        }
+                        OutlinedButton(
+                            onClick = { exportCsvLauncher.launch("bellsync-timetable.csv") },
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 44.dp),
+                            shape = CircleShape
+                        ) {
+                            Text("Export CSV")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { importTimetableFileLauncher.launch(arrayOf("*/*")) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 44.dp),
+                        shape = CircleShape
+                    ) {
+                        Text("Import JSON or CSV file")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showPresetDialog = true
+                            isLoadingPresets = true
+                            presetError = null
+                            onFetchPresets { result ->
+                                isLoadingPresets = false
+                                result.fold(
+                                    onSuccess = { loadedPresets = it },
+                                    onFailure = { presetError = it.localizedMessage ?: "Could not load presets (check internet)" }
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 44.dp),
+                        shape = CircleShape
+                    ) {
+                        Text("Load shared preset from GitHub")
+                    }
+                }
+            }
+
+            item {
+                SettingsSection(
                     title = "Local data & backup",
                     icon = Icons.Outlined.Storage
                 ) {
@@ -553,6 +682,96 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
                     Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showPresetDialog) {
+        AlertDialog(
+            onDismissRequest = { showPresetDialog = false },
+            title = { Text("Shared GitHub presets") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    when {
+                        isLoadingPresets -> {
+                            Text(
+                                text = "Fetching preset list from GitHub…",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        presetError != null -> {
+                            Text(
+                                text = presetError!!,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        loadedPresets.isEmpty() -> {
+                            Text(
+                                text = "No presets found in timetables/index.json yet.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        else -> {
+                            loadedPresets.forEach { preset ->
+                                Surface(
+                                    onClick = {
+                                        showPresetDialog = false
+                                        onImportPreset(preset) { result ->
+                                            scope.launch {
+                                                result.fold(
+                                                    onSuccess = { summary ->
+                                                        val dupText = if (summary.skippedDuplicates > 0) {
+                                                            " (${summary.skippedDuplicates} duplicate skipped)"
+                                                        } else {
+                                                            ""
+                                                        }
+                                                        snackbarHostState.showSnackbar(
+                                                            "Loaded \"${preset.name}\": added ${summary.added} classes$dupText"
+                                                        )
+                                                    },
+                                                    onFailure = { err ->
+                                                        snackbarHostState.showSnackbar(
+                                                            err.localizedMessage ?: "Failed to load preset"
+                                                        )
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    },
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = preset.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (preset.description.isNotBlank()) {
+                                            Text(
+                                                text = preset.description,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPresetDialog = false }) {
+                    Text("Close")
                 }
             }
         )

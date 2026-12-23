@@ -1,2 +1,3 @@
 -keepattributes *Annotation*
 -keep class io.github.bellsync.app.data.backup.** { *; }
+-keep class io.github.bellsync.app.platform.preset.** { *; }

@@ -271,6 +271,10 @@ class BellSyncViewModel(application: Application) : AndroidViewModel(application
 
     suspend fun exportBackupJson(): String = repository.exportBackupJson()
 
+    suspend fun exportTimetableOnlyJson(): String = repository.exportTimetableOnlyJson()
+
+    suspend fun exportTimetableCsv(): String = repository.exportTimetableCsv()
+
     fun importBackupJson(rawJson: String, onResult: (Result<Int>) -> Unit) {
         viewModelScope.launch {
             val result = repository.importBackupJson(rawJson)
@@ -278,6 +282,52 @@ class BellSyncViewModel(application: Application) : AndroidViewModel(application
                 alarmScheduler.reconcileAllAlarms()
             }
             onResult(result)
+        }
+    }
+
+    fun importTimetableFile(
+        rawText: String,
+        onResult: (Result<io.github.bellsync.app.data.repository.TimetableImportResult>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val defaultOffset = preferences.preferencesFlow.first().defaultReminderOffsetMinutes
+            val result = repository.importTimetableAuto(rawText, defaultOffset)
+            if (result.isSuccess) {
+                alarmScheduler.reconcileAllAlarms()
+            }
+            onResult(result)
+        }
+    }
+
+    fun fetchOnlinePresets(
+        onResult: (Result<List<io.github.bellsync.app.platform.preset.TimetablePreset>>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                io.github.bellsync.app.platform.preset.TimetablePresetFetcher.fetchPresetIndex()
+            }
+            onResult(result)
+        }
+    }
+
+    fun importOnlinePreset(
+        preset: io.github.bellsync.app.platform.preset.TimetablePreset,
+        onResult: (Result<io.github.bellsync.app.data.repository.TimetableImportResult>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val contentResult = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                io.github.bellsync.app.platform.preset.TimetablePresetFetcher.fetchPresetContent(preset.url)
+            }
+            val raw = contentResult.getOrElse { err ->
+                onResult(Result.failure(err))
+                return@launch
+            }
+            val defaultOffset = preferences.preferencesFlow.first().defaultReminderOffsetMinutes
+            val importResult = repository.importTimetableAuto(raw, defaultOffset)
+            if (importResult.isSuccess) {
+                alarmScheduler.reconcileAllAlarms()
+            }
+            onResult(importResult)
         }
     }
 
