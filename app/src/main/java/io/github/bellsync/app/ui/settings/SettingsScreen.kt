@@ -655,6 +655,10 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            item {
+                io.github.bellsync.app.ui.components.DeveloperFooter()
+            }
         }
     }
 

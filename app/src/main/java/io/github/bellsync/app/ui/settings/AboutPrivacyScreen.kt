@@ -53,6 +53,7 @@ fun AboutPrivacyScreen(
                     body = "• Timetable images are processed on-device using Google ML Kit Text Recognition.\n" +
                         "• Source images are not uploaded or stored by BellSync.\n" +
                         "• All subjects, schedules, and attendance records stay in your device's local database.\n" +
+                        "• Optional: GitHub timetable presets are only fetched when you tap to load them.\n" +
                         "• No accounts, cloud servers, ads, or analytics SDKs."
                 )
             }
@@ -63,6 +64,9 @@ fun AboutPrivacyScreen(
                         "• Exact alarm timing and full-screen prompt display depend on your Android version, granted permissions, and OEM battery optimization settings.\n" +
                         "• If a full-screen prompt is restricted, tapping the notification always opens the attendance prompt."
                 )
+            }
+            item {
+                io.github.bellsync.app.ui.components.DeveloperFooter()
             }
         }
     }

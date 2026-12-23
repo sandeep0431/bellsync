@@ -445,7 +445,7 @@ fun HomeScreen(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            io.github.bellsync.app.ui.components.DeveloperFooter()
         }
     }
 }
