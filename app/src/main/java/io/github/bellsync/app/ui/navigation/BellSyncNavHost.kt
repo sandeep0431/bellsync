@@ -212,7 +212,15 @@ fun BellSyncAppScaffold(
                     onToggleEnabled = viewModel::setClassEnabled,
                     onDeleteClass = viewModel::deleteClass,
                     onDeleteAllData = viewModel::deleteAllData,
-                    onScanTimetable = { navController.navigate(BellSyncRoutes.OCR_IMPORT) }
+                    onScanTimetable = { navController.navigate(BellSyncRoutes.OCR_IMPORT) },
+                    onImportImageUri = { uri ->
+                        viewModel.processTimetableImage(uri) {
+                            navController.navigate(BellSyncRoutes.OCR_REVIEW)
+                        }
+                    },
+                    onImportFileBytes = viewModel::importTimetableFileBytes,
+                    onFetchPresets = viewModel::fetchOnlinePresets,
+                    onImportPreset = viewModel::importOnlinePreset
                 )
             }
 
@@ -352,16 +360,9 @@ fun BellSyncAppScaffold(
                     onSetTargetPercent = viewModel::setTargetAttendancePercent,
                     onSetHolidayForDate = viewModel::setHolidayForDate,
                     onExportJson = viewModel::exportBackupJson,
-                    onExportTimetableJson = viewModel::exportTimetableOnlyJson,
-                    onExportCsv = viewModel::exportTimetableCsv,
                     onExportExcel = viewModel::exportExcelWorkbook,
-                    onImportJson = viewModel::importBackupJson,
-                    onImportTimetableFileBytes = viewModel::importTimetableFileBytes,
-                    onFetchPresets = viewModel::fetchOnlinePresets,
-                    onImportPreset = viewModel::importOnlinePreset,
                     onCheckForUpdate = viewModel::checkForUpdateManually,
                     onDownloadUpdate = openSafeUpdateUrl,
-                    onDeleteAllData = viewModel::deleteAllData,
                     onOpenAbout = { navController.navigate(BellSyncRoutes.ABOUT) }
                 )
             }

@@ -26,11 +26,9 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.TrackChanges
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +39,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -59,16 +56,20 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.bellsync.app.BuildConfig
 import io.github.bellsync.app.data.preferences.ThemeMode
 import io.github.bellsync.app.data.preferences.UserPreferences
 import io.github.bellsync.app.domain.timetable.TimeFormatters
 import io.github.bellsync.app.platform.alarm.AlarmScheduler
 import io.github.bellsync.app.platform.notification.NotificationHelper
+import io.github.bellsync.app.platform.update.AvailableUpdate
 import io.github.bellsync.app.ui.components.BellSyncTopBar
+import io.github.bellsync.app.ui.components.DeveloperFooter
 import io.github.bellsync.app.ui.components.PermissionState
 import io.github.bellsync.app.ui.components.PermissionStatusRow
 import io.github.bellsync.app.ui.theme.BellSyncDimens
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,16 +85,9 @@ fun SettingsScreen(
     onSetTargetPercent: (Int) -> Unit,
     onSetHolidayForDate: (String, Boolean) -> Unit,
     onExportJson: suspend () -> String,
-    onExportTimetableJson: suspend () -> String,
-    onExportCsv: suspend () -> String,
     onExportExcel: suspend () -> ByteArray,
-    onImportJson: (String, (Result<Int>) -> Unit) -> Unit,
-    onImportTimetableFileBytes: (ByteArray, (Result<io.github.bellsync.app.data.repository.TimetableImportResult>) -> Unit) -> Unit,
-    onFetchPresets: ((Result<List<io.github.bellsync.app.platform.preset.TimetablePreset>>) -> Unit) -> Unit,
-    onImportPreset: (io.github.bellsync.app.platform.preset.TimetablePreset, (Result<io.github.bellsync.app.data.repository.TimetableImportResult>) -> Unit) -> Unit,
-    onCheckForUpdate: ((Result<io.github.bellsync.app.platform.update.AvailableUpdate?>) -> Unit) -> Unit,
+    onCheckForUpdate: ((Result<AvailableUpdate?>) -> Unit) -> Unit,
     onDownloadUpdate: (String) -> Unit,
-    onDeleteAllData: (() -> Unit) -> Unit,
     onOpenAbout: () -> Unit
 ) {
     val context = LocalContext.current
@@ -102,11 +96,7 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var refreshTick by remember { mutableIntStateOf(0) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var showPresetDialog by remember { mutableStateOf(false) }
-    var isLoadingPresets by remember { mutableStateOf(false) }
-    var presetError by remember { mutableStateOf<String?>(null) }
-    var loadedPresets by remember { mutableStateOf<List<io.github.bellsync.app.platform.preset.TimetablePreset>>(emptyList()) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -124,7 +114,7 @@ fun SettingsScreen(
         refreshTick++
     }
 
-    val exportLauncher = rememberLauncherForActivityResult(
+    val exportJsonLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) {
@@ -133,73 +123,7 @@ fun SettingsScreen(
                 context.contentResolver.openOutputStream(uri)?.use { out ->
                     out.write(payload.toByteArray(Charsets.UTF_8))
                 }
-                snackbarHostState.showSnackbar("Backup exported")
-            }
-        }
-    }
-
-    val importLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val readResult = runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        io.github.bellsync.app.platform.preset.TimetablePresetFetcher.readBoundedUtf8(
-                            stream,
-                            2 * 1024 * 1024
-                        )
-                    }
-                }
-                readResult.fold(
-                    onSuccess = { raw ->
-                        if (raw != null) {
-                            onImportJson(raw) { result ->
-                                scope.launch {
-                                    result.fold(
-                                        onSuccess = { count ->
-                                            snackbarHostState.showSnackbar("Imported $count classes")
-                                        },
-                                        onFailure = {
-                                            snackbarHostState.showSnackbar("Invalid backup file")
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    onFailure = { err ->
-                        snackbarHostState.showSnackbar(err.localizedMessage ?: "File is too large or unreadable")
-                    }
-                )
-            }
-        }
-    }
-
-    val exportTimetableJsonLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val payload = onExportTimetableJson()
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(payload.toByteArray(Charsets.UTF_8))
-                }
-                snackbarHostState.showSnackbar("Timetable JSON exported (no attendance)")
-            }
-        }
-    }
-
-    val exportCsvLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv")
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val payload = onExportCsv()
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(payload.toByteArray(Charsets.UTF_8))
-                }
-                snackbarHostState.showSnackbar("Timetable CSV exported for Excel/Sheets")
+                snackbarHostState.showSnackbar("Backup JSON exported")
             }
         }
     }
@@ -215,52 +139,7 @@ fun SettingsScreen(
                 context.contentResolver.openOutputStream(uri)?.use { out ->
                     out.write(payload)
                 }
-                snackbarHostState.showSnackbar("Excel workbook exported (Timetable + Attendance)")
-            }
-        }
-    }
-
-    val importTimetableFileLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val readResult = runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        io.github.bellsync.app.data.backup.XlsxWorkbookReader.readBoundedBytes(
-                            stream,
-                            io.github.bellsync.app.data.backup.XlsxWorkbookReader.MAX_RAW_BYTES
-                        )
-                    }
-                }
-                readResult.fold(
-                    onSuccess = { bytes ->
-                        if (bytes != null) {
-                            onImportTimetableFileBytes(bytes) { result ->
-                                scope.launch {
-                                    result.fold(
-                                        onSuccess = { summary ->
-                                            val parts = buildList {
-                                                if (summary.added > 0) add("${summary.added} classes")
-                                                if (summary.attendanceAdded > 0) add("${summary.attendanceAdded} attendance")
-                                            }
-                                            val addedText = if (parts.isNotEmpty()) parts.joinToString(" & ") else "0 new items"
-                                            val totalDup = summary.skippedDuplicates + summary.attendanceDuplicates
-                                            val dupText = if (totalDup > 0) " ($totalDup duplicate skipped)" else ""
-                                            snackbarHostState.showSnackbar("Added $addedText$dupText")
-                                        },
-                                        onFailure = { err ->
-                                            snackbarHostState.showSnackbar(err.localizedMessage ?: "Invalid JSON/Excel/CSV file")
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    onFailure = { err ->
-                        snackbarHostState.showSnackbar(err.localizedMessage ?: "File is too large or unreadable")
-                    }
-                )
+                snackbarHostState.showSnackbar("Excel workbook exported")
             }
         }
     }
@@ -282,34 +161,34 @@ fun SettingsScreen(
                 horizontal = BellSyncDimens.ScreenHorizontalPadding,
                 vertical = 12.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 SettingsSection(
-                    title = "Reminders & popup",
+                    title = "Reminders",
                     icon = Icons.Outlined.NotificationsNone
                 ) {
                     SettingSwitchRow(
                         title = "Class reminders",
-                        subtitle = "Schedule prompts for enabled timetable classes",
+                        subtitle = "Prompt for enabled classes",
                         checked = preferences.remindersEnabled,
                         onCheckedChange = onSetRemindersEnabled
                     )
                     SettingSwitchRow(
                         title = "Silent mode",
-                        subtitle = "No sound or vibration on reminder notifications",
+                        subtitle = "No sound or vibration",
                         checked = preferences.silentMode,
                         onCheckedChange = onSetSilentMode
                     )
                     SettingSwitchRow(
-                        title = "Full-screen prompt when permitted",
-                        subtitle = "Falls back to notification tap when restricted by Android",
+                        title = "Full-screen prompt",
+                        subtitle = "Pop up automatically when permitted",
                         checked = preferences.fullScreenPromptEnabled,
                         onCheckedChange = onSetFullScreenPrompt
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "Default reminder timing",
+                            text = "Default timing",
                             style = MaterialTheme.typography.bodyLarge
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -318,82 +197,24 @@ fun SettingsScreen(
                                     selected = preferences.defaultReminderOffsetMinutes == offset,
                                     onClick = { onSetDefaultOffset(offset) },
                                     shape = CircleShape,
-                                    label = {
-                                        Text(TimeFormatters.formatReminderOffset(offset))
-                                    }
+                                    label = { Text(TimeFormatters.formatReminderOffset(offset)) }
                                 )
                             }
                         }
                     }
-                    OutlinedButton(
-                        onClick = {
-                            val now = java.time.LocalTime.now()
-                            val startMin = now.hour * 60 + now.minute
-                            val sample = io.github.bellsync.app.domain.model.TimetableClassItem(
-                                id = -99L,
-                                subjectId = -99L,
-                                subjectName = "Test Reminder",
-                                dayOfWeek = java.time.LocalDate.now().dayOfWeek.value,
-                                startMinutesOfDay = startMin,
-                                endMinutesOfDay = (startMin + 60).coerceAtMost(23 * 60 + 59),
-                                room = "Demo Room",
-                                faculty = null,
-                                reminderOffsetMinutes = 0,
-                                enabled = true,
-                                notes = null
-                            )
-                            val todayIso = java.time.LocalDate.now().toString()
-                            notificationHelper.postAttendanceReminder(
-                                classItem = sample,
-                                occurrenceDate = todayIso,
-                                useFullScreenPrompt = preferences.fullScreenPromptEnabled
-                            )
-                            context.startActivity(
-                                notificationHelper.buildPromptIntent(sample, todayIso)
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp),
-                        shape = CircleShape
-                    ) {
-                        Text("Test silent popup now")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            alarmScheduler.scheduleTestAlarmInSeconds(10)
-                            scope.launch {
-                                snackbarHostState.showSnackbar("Real alarm set for 10 seconds — lock phone or switch apps!")
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp),
-                        shape = CircleShape
-                    ) {
-                        Text("Test real alarm in 10 seconds")
-                    }
-                    val lastDiag = remember(refreshTick) {
-                        io.github.bellsync.app.platform.receiver.BellSyncAlarmReceiver.getLastDiagnostic(context)
-                    }
-                    Text(
-                        text = "Last alarm: $lastDiag",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
 
             item {
                 SettingsSection(
-                    title = "Permissions & system access",
+                    title = "Permissions",
                     icon = Icons.Outlined.Security
                 ) {
                     PermissionStatusRow(
                         title = "Notifications",
-                        description = "Required to display silent class reminder notifications.",
+                        description = "Show silent reminder notifications.",
                         state = if (hasNotif) PermissionState.GRANTED else PermissionState.NEEDED,
-                        actionLabel = "Grant notification access",
+                        actionLabel = "Grant",
                         onAction = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -402,9 +223,9 @@ fun SettingsScreen(
                     )
                     PermissionStatusRow(
                         title = "Exact alarms",
-                        description = "Allows reminders to fire at the exact class time. When unavailable, Android may delay delivery.",
+                        description = "Fire reminders precisely on time.",
                         state = if (hasExactAlarm) PermissionState.GRANTED else PermissionState.NEEDED,
-                        actionLabel = "Open alarm settings",
+                        actionLabel = "Allow",
                         onAction = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                                 context.startActivity(
@@ -417,9 +238,9 @@ fun SettingsScreen(
                     )
                     PermissionStatusRow(
                         title = "Display over other apps",
-                        description = "Opens the attendance screen full-screen directly even when unlocked in another app.",
+                        description = "Open attendance screen directly.",
                         state = if (hasOverlay) PermissionState.GRANTED else PermissionState.NEEDED,
-                        actionLabel = "Allow direct full-screen",
+                        actionLabel = "Allow",
                         onAction = {
                             context.startActivity(
                                 Intent(
@@ -430,10 +251,10 @@ fun SettingsScreen(
                         }
                     )
                     PermissionStatusRow(
-                        title = "Full-screen prompt (lock screen)",
-                        description = "Optional OS-gated capability for launching over the lock screen.",
+                        title = "Full-screen lock screen",
+                        description = "Optional OS-gated lock-screen prompt.",
                         state = if (hasFullScreen) PermissionState.GRANTED else PermissionState.RESTRICTED,
-                        actionLabel = "Open full-screen settings",
+                        actionLabel = "Settings",
                         onAction = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                                 context.startActivity(
@@ -444,64 +265,53 @@ fun SettingsScreen(
                             }
                         }
                     )
-                    OutlinedButton(
-                        onClick = {
-                            context.startActivity(
-                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                    data = Uri.parse("package:${context.packageName}")
-                                }
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp),
-                        shape = CircleShape
-                    ) {
-                        Text("Open App info (restricted settings / battery)")
-                    }
                 }
             }
 
             item {
                 SettingsSection(
-                    title = "Attendance target",
-                    icon = Icons.Outlined.TrackChanges
+                    title = "Attendance & theme",
+                    icon = Icons.Outlined.Tune
                 ) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(70, 75, 80, 85, 90).forEach { pct ->
-                            FilterChip(
-                                selected = preferences.targetAttendancePercent == pct,
-                                onClick = { onSetTargetPercent(pct) },
-                                shape = CircleShape,
-                                label = { Text("$pct%") }
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Target percentage",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(70, 75, 80, 85, 90).forEach { pct ->
+                                FilterChip(
+                                    selected = preferences.targetAttendancePercent == pct,
+                                    onClick = { onSetTargetPercent(pct) },
+                                    shape = CircleShape,
+                                    label = { Text("$pct%") }
+                                )
+                            }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Appearance",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ThemeMode.entries.forEach { mode ->
+                                FilterChip(
+                                    selected = preferences.themeMode == mode,
+                                    onClick = { onSetThemeMode(mode) },
+                                    shape = CircleShape,
+                                    label = {
+                                        Text(mode.name.lowercase().replaceFirstChar { it.uppercase() })
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
 
             item {
-                SettingsSection(
-                    title = "Appearance",
-                    icon = Icons.Outlined.Palette
-                ) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ThemeMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = preferences.themeMode == mode,
-                                onClick = { onSetThemeMode(mode) },
-                                shape = CircleShape,
-                                label = {
-                                    Text(mode.name.lowercase().replaceFirstChar { it.uppercase() })
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            item {
-                val todayIso = remember { java.time.LocalDate.now().toString() }
+                val todayIso = remember { LocalDate.now().toString() }
                 val sortedHolidays = remember(preferences.holidayDates) {
                     preferences.holidayDates.sorted()
                 }
@@ -511,17 +321,17 @@ fun SettingsScreen(
                 ) {
                     SettingSwitchRow(
                         title = "Today is a holiday",
-                        subtitle = "Skip all class reminders and prompts for today",
+                        subtitle = "Skip all prompts for today",
                         checked = todayIso in preferences.holidayDates,
                         onCheckedChange = { onSetHolidayForDate(todayIso, it) }
                     )
                     OutlinedButton(
                         onClick = {
-                            val now = java.time.LocalDate.now()
+                            val now = LocalDate.now()
                             android.app.DatePickerDialog(
                                 context,
                                 { _, year, month, dayOfMonth ->
-                                    val picked = java.time.LocalDate.of(year, month + 1, dayOfMonth).toString()
+                                    val picked = LocalDate.of(year, month + 1, dayOfMonth).toString()
                                     onSetHolidayForDate(picked, true)
                                 },
                                 now.year,
@@ -531,10 +341,10 @@ fun SettingsScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp),
+                            .defaultMinSize(minHeight = 42.dp),
                         shape = CircleShape
                     ) {
-                        Text("Add extra holiday date")
+                        Text("Add holiday date")
                     }
                     if (sortedHolidays.isNotEmpty()) {
                         FlowRow(
@@ -563,81 +373,7 @@ fun SettingsScreen(
 
             item {
                 SettingsSection(
-                    title = "Share & import (JSON / Excel / CSV)",
-                    icon = Icons.Outlined.CalendarMonth
-                ) {
-                    Text(
-                        text = "Import or export timetables and attendance as JSON, Excel (.xlsx), or CSV — or load a preset from GitHub. Excel supports timetable rows, attendance logs (Subject, Date, Status), and summary sheets (Subject, Attended, Total).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { exportTimetableJsonLauncher.launch("classping-timetable.json") },
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 44.dp),
-                            shape = CircleShape
-                        ) {
-                            Text("Share JSON")
-                        }
-                        OutlinedButton(
-                            onClick = { exportCsvLauncher.launch("classping-timetable.csv") },
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 44.dp),
-                            shape = CircleShape
-                        ) {
-                            Text("Export CSV")
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = { exportExcelLauncher.launch("classping-data.xlsx") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp),
-                        shape = CircleShape
-                    ) {
-                        Text("Export Excel workbook (.xlsx)")
-                    }
-                    OutlinedButton(
-                        onClick = { importTimetableFileLauncher.launch(arrayOf("*/*")) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp),
-                        shape = CircleShape
-                    ) {
-                        Text("Import JSON, Excel (.xlsx), or CSV")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            showPresetDialog = true
-                            isLoadingPresets = true
-                            presetError = null
-                            onFetchPresets { result ->
-                                isLoadingPresets = false
-                                result.fold(
-                                    onSuccess = { loadedPresets = it },
-                                    onFailure = { presetError = it.localizedMessage ?: "Could not load presets (check internet)" }
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp),
-                        shape = CircleShape
-                    ) {
-                        Text("Load shared preset from GitHub")
-                    }
-                }
-            }
-
-            item {
-                SettingsSection(
-                    title = "Local data & backup",
+                    title = "Backup & export",
                     icon = Icons.Outlined.Storage
                 ) {
                     Row(
@@ -645,36 +381,29 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
-                            onClick = { exportLauncher.launch("classping-backup.json") },
+                            onClick = { exportExcelLauncher.launch("classping-data.xlsx") },
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 44.dp),
+                                .defaultMinSize(minHeight = 42.dp),
+                            shape = CircleShape
+                        ) {
+                            Text("Export Excel")
+                        }
+                        OutlinedButton(
+                            onClick = { exportJsonLauncher.launch("classping-backup.json") },
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 42.dp),
                             shape = CircleShape
                         ) {
                             Text("Export JSON")
                         }
-                        OutlinedButton(
-                            onClick = { importLauncher.launch(arrayOf("application/json")) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 44.dp),
-                            shape = CircleShape
-                        ) {
-                            Text("Import JSON")
-                        }
                     }
-                    OutlinedButton(
-                        onClick = { showDeleteConfirm = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp),
-                        shape = CircleShape
-                    ) {
-                        Text(
-                            text = "Delete all local data",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
+                    Text(
+                        text = "To import an image, Excel (.xlsx), JSON, or CSV file, use the Import icon in Timetable.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -689,7 +418,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(18.dp),
+                            .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -705,8 +434,8 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Offline-first architecture, permissions, and limitations",
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = "Offline-first design & permissions",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -715,7 +444,6 @@ fun SettingsScreen(
             }
 
             item {
-                var isCheckingUpdate by remember { mutableStateOf(false) }
                 OutlinedButton(
                     onClick = {
                         if (isCheckingUpdate) return@OutlinedButton
@@ -727,16 +455,16 @@ fun SettingsScreen(
                                     onSuccess = { update ->
                                         if (update == null) {
                                             snackbarHostState.showSnackbar(
-                                                "You're on the latest version (v${io.github.bellsync.app.BuildConfig.VERSION_NAME})"
+                                                "You're on the latest version (v${BuildConfig.VERSION_NAME})"
                                             )
                                         } else {
-                                            snackbarHostState.showSnackbar("Update v${update.latestVersion} available — opening download")
+                                            snackbarHostState.showSnackbar("Update v${update.latestVersion} available")
                                             onDownloadUpdate(update.downloadUrl)
                                         }
                                     },
                                     onFailure = { err ->
                                         snackbarHostState.showSnackbar(
-                                            err.localizedMessage ?: "Could not check for updates (check internet)"
+                                            err.localizedMessage ?: "Could not check for updates"
                                         )
                                     }
                                 )
@@ -745,139 +473,20 @@ fun SettingsScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 44.dp),
+                        .defaultMinSize(minHeight = 42.dp),
                     shape = CircleShape
                 ) {
                     Text(
                         if (isCheckingUpdate) "Checking for updates…"
-                        else "Check for updates (v${io.github.bellsync.app.BuildConfig.VERSION_NAME})"
+                        else "Check for updates (v${BuildConfig.VERSION_NAME})"
                     )
                 }
             }
 
             item {
-                io.github.bellsync.app.ui.components.DeveloperFooter()
+                DeveloperFooter()
             }
         }
-    }
-
-    if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete all local data?") },
-            text = {
-                Text("This permanently removes all subjects, timetable classes, and attendance history from this device.")
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        onDeleteAllData {
-                            scope.launch {
-                                snackbarHostState.showSnackbar("All local data deleted")
-                            }
-                        }
-                    }
-                ) {
-                    Text("Delete all", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    if (showPresetDialog) {
-        AlertDialog(
-            onDismissRequest = { showPresetDialog = false },
-            title = { Text("Shared GitHub presets") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    when {
-                        isLoadingPresets -> {
-                            Text(
-                                text = "Fetching preset list from GitHub…",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        presetError != null -> {
-                            Text(
-                                text = presetError!!,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                        loadedPresets.isEmpty() -> {
-                            Text(
-                                text = "No presets found in timetables/index.json yet.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        else -> {
-                            loadedPresets.forEach { preset ->
-                                Surface(
-                                    onClick = {
-                                        showPresetDialog = false
-                                        onImportPreset(preset) { result ->
-                                            scope.launch {
-                                                result.fold(
-                                                    onSuccess = { summary ->
-                                                        val dupText = if (summary.skippedDuplicates > 0) {
-                                                            " (${summary.skippedDuplicates} duplicate skipped)"
-                                                        } else {
-                                                            ""
-                                                        }
-                                                        snackbarHostState.showSnackbar(
-                                                            "Loaded \"${preset.name}\": added ${summary.added} classes$dupText"
-                                                        )
-                                                    },
-                                                    onFailure = { err ->
-                                                        snackbarHostState.showSnackbar(
-                                                            err.localizedMessage ?: "Failed to load preset"
-                                                        )
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    },
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = MaterialTheme.shapes.small,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = preset.name,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        if (preset.description.isNotBlank()) {
-                                            Text(
-                                                text = preset.description,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showPresetDialog = false }) {
-                    Text("Close")
-                }
-            }
-        )
     }
 }
 
@@ -894,8 +503,8 @@ private fun SettingsSection(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -938,7 +547,7 @@ private fun SettingSwitchRow(
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

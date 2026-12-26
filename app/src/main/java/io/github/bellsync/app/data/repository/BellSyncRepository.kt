@@ -29,7 +29,8 @@ data class TimetableImportResult(
     val skippedDuplicates: Int,
     val skippedInvalid: Int = 0,
     val attendanceAdded: Int = 0,
-    val attendanceDuplicates: Int = 0
+    val attendanceDuplicates: Int = 0,
+    val detectedFormat: String = "File"
 )
 
 class BellSyncRepository(
@@ -495,7 +496,8 @@ class BellSyncRepository(
             classSummary.copy(
                 skippedInvalid = classSummary.skippedInvalid + parsed.skippedRows,
                 attendanceAdded = attAdded,
-                attendanceDuplicates = attDup
+                attendanceDuplicates = attDup,
+                detectedFormat = "Excel"
             )
         } else {
             val text = bytes.toString(Charsets.UTF_8)
@@ -517,7 +519,10 @@ class BellSyncRepository(
                     error("No class entries found in days_schedule")
                 }
                 val summary = importClassesDeduplicated(converted.classes)
-                summary.copy(skippedInvalid = converted.skippedInvalidSlots)
+                summary.copy(
+                    skippedInvalid = converted.skippedInvalidSlots,
+                    detectedFormat = "JSON"
+                )
             } else {
                 val backup = json.decodeFromString<BellSyncBackup>(trimmed)
                 val summary = importClassesDeduplicated(backup.classes, backup.subjects)
@@ -526,7 +531,11 @@ class BellSyncRepository(
                 } else {
                     0 to 0
                 }
-                summary.copy(attendanceAdded = attAdded, attendanceDuplicates = attDup)
+                summary.copy(
+                    attendanceAdded = attAdded,
+                    attendanceDuplicates = attDup,
+                    detectedFormat = "JSON"
+                )
             }
         } else {
             val parsed = io.github.bellsync.app.domain.timetable.SpreadsheetImportParser.parseCsv(
@@ -549,7 +558,8 @@ class BellSyncRepository(
             classSummary.copy(
                 skippedInvalid = classSummary.skippedInvalid + parsed.skippedRows,
                 attendanceAdded = attAdded,
-                attendanceDuplicates = attDup
+                attendanceDuplicates = attDup,
+                detectedFormat = "CSV"
             )
         }
     }
