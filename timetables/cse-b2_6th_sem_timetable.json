@@ -1,0 +1,219 @@
+{
+  "title": "CSE-B2 (6th Sem)",
+  "days_schedule": {
+    "Monday": [
+      {
+        "start": "09:00",
+        "end": "11:00",
+        "subject": "FREE"
+      },
+      {
+        "start": "11:00",
+        "end": "12:00",
+        "subject": "CGA",
+        "faculty": "SKB",
+        "room": "B-205",
+        "details_as_shown": [
+          "CGA (SKB)",
+          "B-205"
+        ]
+      },
+      {
+        "start": "12:00",
+        "end": "13:00",
+        "subject": "CD",
+        "faculty": "BN",
+        "room": "B-205",
+        "details_as_shown": [
+          "CD (BN)",
+          "B-205"
+        ]
+      },
+      {
+        "start": "14:00",
+        "end": "17:00",
+        "subject": "FREE"
+      }
+    ],
+    "Tuesday": [
+      {
+        "start": "09:00",
+        "end": "10:00",
+        "subject": "ED",
+        "room": "B-205"
+      },
+      {
+        "start": "10:00",
+        "end": "11:00",
+        "subject": "CD",
+        "faculty": "BN",
+        "room": "B-205",
+        "details_as_shown": [
+          "CD (BN)",
+          "B-205"
+        ]
+      },
+      {
+        "start": "11:00",
+        "end": "12:00",
+        "subject": "ECERP",
+        "faculty": "SS",
+        "room": "B-205",
+        "details_as_shown": [
+          "ECERP (SS)",
+          "B-205"
+        ]
+      },
+      {
+        "start": "12:00",
+        "end": "13:00",
+        "subject": "SE",
+        "faculty": "AM",
+        "room": "B-205",
+        "details_as_shown": [
+          "SE (AM)",
+          "B-205"
+        ]
+      },
+      {
+        "start": "14:00",
+        "end": "17:00",
+        "subject": "FREE"
+      }
+    ],
+    "Wednesday": [
+      {
+        "start": "09:00",
+        "end": "11:00",
+        "subject": "SE LAB",
+        "faculty": "AM, GF",
+        "room": "CS-107",
+        "details_as_shown": [
+          "SE LAB (AM, GF) CS-107"
+        ]
+      },
+      {
+        "start": "11:00",
+        "end": "12:00",
+        "subject": "CGA",
+        "faculty": "SKB",
+        "room": "B-205",
+        "details_as_shown": [
+          "CGA (SKB)",
+          "B-205"
+        ]
+      },
+      {
+        "start": "12:00",
+        "end": "13:00",
+        "subject": "ECERP",
+        "room": "B-205"
+      },
+      {
+        "start": "14:00",
+        "end": "16:00",
+        "subject": "EE",
+        "room": "B-205"
+      },
+      {
+        "start": "16:00",
+        "end": "17:00",
+        "subject": "ED",
+        "room": "B-205"
+      }
+    ],
+    "Thursday": [
+      {
+        "start": "09:00",
+        "end": "11:00",
+        "subject": "CD LAB",
+        "faculty": "BN, GF",
+        "room": "CS-205",
+        "details_as_shown": [
+          "CD LAB (BN, GF) CS-205"
+        ]
+      },
+      {
+        "start": "11:00",
+        "end": "12:00",
+        "subject": "SE",
+        "faculty": "AM",
+        "room": "B-205",
+        "details_as_shown": [
+          "SE (AM)",
+          "B-205"
+        ]
+      },
+      {
+        "start": "12:00",
+        "end": "13:00",
+        "subject": "CGA",
+        "faculty": "SKB",
+        "room": "B-205",
+        "details_as_shown": [
+          "CGA (SKB)",
+          "B-205"
+        ]
+      },
+      {
+        "start": "14:00",
+        "end": "15:00",
+        "subject": "FREE"
+      },
+      {
+        "start": "15:00",
+        "end": "17:00",
+        "subject": "FREE"
+      }
+    ],
+    "Friday": [
+      {
+        "start": "09:00",
+        "end": "14:00",
+        "subject": "FREE"
+      },
+      {
+        "start": "14:00",
+        "end": "15:00",
+        "subject": "EE",
+        "room": "B-205"
+      },
+      {
+        "start": "15:00",
+        "end": "16:00",
+        "subject": "SE",
+        "faculty": "AM",
+        "room": "B-205",
+        "details_as_shown": [
+          "SE (AM)",
+          "B-205"
+        ]
+      },
+      {
+        "start": "16:00",
+        "end": "17:00",
+        "subject": "ECERP",
+        "faculty": "SS",
+        "room": "B-205",
+        "details_as_shown": [
+          "ECERP (SS)",
+          "B-205"
+        ]
+      }
+    ],
+    "Saturday": [
+      {
+        "start": "09:00",
+        "end": "17:00",
+        "subject": "FREE"
+      }
+    ],
+    "Sunday": [
+      {
+        "start": "09:00",
+        "end": "17:00",
+        "subject": "FREE"
+      }
+    ]
+  }
+}

@@ -1,16 +1,16 @@
 {
   "presets": [
     {
-      "id": "cse-b-5th-sem",
-      "name": "CSE-B (5th Sem)",
-      "description": "Time table for CSE-B (5th Sem) — Mon–Fri schedule (FREE slots skipped automatically).",
-      "url": "https://raw.githubusercontent.com/sandeep0431/classping/main/timetables/cse_b_5th_sem_timetable.json"
+      "id": "cse-b1-6th-sem",
+      "name": "CSE-B1 (6th Sem)",
+      "description": "Mon–Fri schedule (FREE slots skipped automatically).",
+      "url": "https://raw.githubusercontent.com/sandeep0431/classping/main/timetables/cse-b1_6th_sem_timetable.json"
     },
     {
-      "id": "sample-cse",
-      "name": "Sample CSE Timetable",
-      "description": "Demo Mon–Fri schedule you can replace with your own section JSON/CSV in timetables/.",
-      "url": "https://raw.githubusercontent.com/sandeep0431/classping/main/timetables/sample-cse.json"
+      "id": "cse-b2-6th-sem",
+      "name": "CSE-B2 (6th Sem)",
+      "description": "Mon–Fri schedule (FREE slots skipped automatically).",
+      "url": "https://raw.githubusercontent.com/sandeep0431/classping/main/timetables/cse-b2_6th_sem_timetable.json"
     }
   ]
 }
