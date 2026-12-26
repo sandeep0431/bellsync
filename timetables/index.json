@@ -4,13 +4,13 @@
       "id": "cse-b-5th-sem",
       "name": "CSE-B (5th Sem)",
       "description": "Time table for CSE-B (5th Sem) — Mon–Fri schedule (FREE slots skipped automatically).",
-      "url": "https://raw.githubusercontent.com/sandeep0431/bellsync/main/timetables/cse_b_5th_sem_timetable.json"
+      "url": "https://raw.githubusercontent.com/sandeep0431/classping/main/timetables/cse_b_5th_sem_timetable.json"
     },
     {
       "id": "sample-cse",
       "name": "Sample CSE Timetable",
       "description": "Demo Mon–Fri schedule you can replace with your own section JSON/CSV in timetables/.",
-      "url": "https://raw.githubusercontent.com/sandeep0431/bellsync/main/timetables/sample-cse.json"
+      "url": "https://raw.githubusercontent.com/sandeep0431/classping/main/timetables/sample-cse.json"
     }
   ]
 }

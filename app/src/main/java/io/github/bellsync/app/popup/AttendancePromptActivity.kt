@@ -247,7 +247,7 @@ private fun AttendancePromptScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "BellSync",
+                            text = "ClassPing",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )

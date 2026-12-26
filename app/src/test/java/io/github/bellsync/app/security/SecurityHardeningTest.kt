@@ -14,17 +14,17 @@ class SecurityHardeningTest {
     fun presetUrlAllowlistBlocksUntrustedUrls() {
         assertTrue(
             TimetablePresetFetcher.isAllowedPresetUrl(
-                "https://raw.githubusercontent.com/sandeep0431/bellsync/main/timetables/index.json"
+                "https://raw.githubusercontent.com/sandeep0431/classping/main/timetables/index.json"
             )
         )
         assertFalse(
             TimetablePresetFetcher.isAllowedPresetUrl(
-                "http://raw.githubusercontent.com/sandeep0431/bellsync/main/timetables/index.json"
+                "http://raw.githubusercontent.com/sandeep0431/classping/main/timetables/index.json"
             )
         )
         assertFalse(
             TimetablePresetFetcher.isAllowedPresetUrl(
-                "https://evil.example.com/sandeep0431/bellsync/main/timetables/index.json"
+                "https://evil.example.com/sandeep0431/classping/main/timetables/index.json"
             )
         )
         assertFalse(
@@ -34,12 +34,12 @@ class SecurityHardeningTest {
         )
         assertFalse(
             TimetablePresetFetcher.isAllowedPresetUrl(
-                "https://raw.githubusercontent.com/sandeep0431/bellsync/../../etc/passwd"
+                "https://raw.githubusercontent.com/sandeep0431/classping/../../etc/passwd"
             )
         )
         assertFalse(
             TimetablePresetFetcher.isAllowedPresetUrl(
-                "https://user:pass@raw.githubusercontent.com/sandeep0431/bellsync/main/timetables/index.json"
+                "https://user:pass@raw.githubusercontent.com/sandeep0431/classping/main/timetables/index.json"
             )
         )
     }

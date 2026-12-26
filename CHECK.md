@@ -1,4 +1,4 @@
-# BellSync — QA and Release Checklist
+# ClassPing — QA and Release Checklist
 
 Use this checklist during development. Check an item only after it has been tested. A successful compile alone does not prove device-level alarm behavior.
 

@@ -43,15 +43,15 @@ fun AboutPrivacyScreen(
         ) {
             item {
                 InfoCard(
-                    title = "BellSync v${BuildConfig.VERSION_NAME}",
-                    body = "Sync your timetable. Confirm your attendance.\n\nBellSync is an open-source, offline-first Android attendance companion. It stores self-reported attendance locally and does not connect to any college portal."
+                    title = "ClassPing v${BuildConfig.VERSION_NAME}",
+                    body = "Sync your timetable. Confirm your attendance.\n\nClassPing is an open-source, offline-first Android attendance companion. It stores self-reported attendance locally and does not connect to any college portal."
                 )
             }
             item {
                 InfoCard(
                     title = "Privacy",
                     body = "• Timetable images are processed on-device using Google ML Kit Text Recognition.\n" +
-                        "• Source images are not uploaded or stored by BellSync.\n" +
+                        "• Source images are not uploaded or stored by ClassPing.\n" +
                         "• All subjects, schedules, and attendance records stay in your device's local database.\n" +
                         "• Optional: GitHub timetable presets are only fetched when you tap to load them.\n" +
                         "• No accounts, cloud servers, ads, or analytics SDKs."

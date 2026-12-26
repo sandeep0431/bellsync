@@ -1,8 +1,8 @@
-# BellSync
+# ClassPing
 
 **Sync your timetable. Confirm your attendance.**
 
-BellSync is an open-source, offline-first Android attendance companion built with **Kotlin**, **Jetpack Compose**, and **Material 3**. It lets students scan or enter their weekly class timetable once, receive silent reminders at class time, and track attendance locally with zero accounts or cloud dependencies.
+ClassPing is an open-source, offline-first Android attendance companion built with **Kotlin**, **Jetpack Compose**, and **Material 3**. It lets students scan or enter their weekly class timetable once, receive silent reminders at class time, and track attendance locally with zero accounts or cloud dependencies.
 
 ---
 
@@ -21,8 +21,8 @@ BellSync is an open-source, offline-first Android attendance companion built wit
 
 ```mermaid
 flowchart TD
-    UI["Jetpack Compose UI (Home, Timetable, Attendance, Settings)"] --> VM["BellSyncViewModel"]
-    VM --> REPO["BellSyncRepository"]
+    UI["Jetpack Compose UI (Home, Timetable, Attendance, Settings)"] --> VM["ClassPingViewModel"]
+    VM --> REPO["ClassPingRepository"]
     REPO --> ROOM["Room Database (Subjects, Classes, Attendance)"]
     REPO --> DS["DataStore Preferences (Theme, Targets, Offsets)"]
 
@@ -32,7 +32,7 @@ flowchart TD
     REVIEW --> REPO
 
     REPO --> SCHED["AlarmScheduler (AlarmManager)"]
-    SCHED --> RCV["BellSyncAlarmReceiver"]
+    SCHED --> RCV["ClassPingAlarmReceiver"]
     RCV --> NOTIF["NotificationHelper (Silent Channel)"]
     NOTIF --> PROMPT["AttendancePromptActivity (Present / Absent / Dismiss)"]
     PROMPT --> REPO
@@ -46,7 +46,7 @@ flowchart TD
 sequenceDiagram
     participant User
     participant Alarm as AlarmManager
-    participant Receiver as BellSyncAlarmReceiver
+    participant Receiver as ClassPingAlarmReceiver
     participant Notif as NotificationHelper
     participant Prompt as AttendancePromptActivity
     participant DB as Room Database
@@ -68,17 +68,17 @@ sequenceDiagram
 ## Privacy & Offline Design
 
 - **100% Local Storage:** Timetable data, preferences, and attendance records stay on your device using Room and DataStore.
-- **On-Device OCR:** Timetable images are processed locally via Google ML Kit Text Recognition and are never uploaded or stored by BellSync.
+- **On-Device OCR:** Timetable images are processed locally via Google ML Kit Text Recognition and are never uploaded or stored by ClassPing.
 - **No Cloud or Tracking:** No accounts, backend servers, analytics SDKs, ads, or network calls in core workflows.
-- **Self-Reported Records:** BellSync maintains your personal attendance log and does not connect to or automate any third-party college portal.
+- **Self-Reported Records:** ClassPing maintains your personal attendance log and does not connect to or automate any third-party college portal.
 
 ---
 
 ## Download (APK)
 
-Pre-built signed APKs are available on **[GitHub Releases](https://github.com/sandeep0431/bellsync/releases)**:
-- **`BellSync-*-arm64-v8a-release.apk`** (~13.8 MiB) — Recommended for most modern Android phones.
-- **`BellSync-*-armeabi-v7a-release.apk`** (~9.7 MiB) — For older 32-bit ARM devices.
+Pre-built signed APKs are available on **[GitHub Releases](https://github.com/sandeep0431/classping/releases)**:
+- **`ClassPing-*-arm64-v8a-release.apk`** (~13.8 MiB) — Recommended for most modern Android phones.
+- **`ClassPing-*-armeabi-v7a-release.apk`** (~9.7 MiB) — For older 32-bit ARM devices.
 
 ---
 
@@ -87,7 +87,7 @@ Pre-built signed APKs are available on **[GitHub Releases](https://github.com/sa
 - **Notifications (`POST_NOTIFICATIONS`):** Required on Android 13+ to display silent class reminder notifications.
 - **Exact Alarms (`SCHEDULE_EXACT_ALARM`):** Checked at runtime before exact scheduling; falls back to inexact scheduling if denied.
 - **Full-Screen Intent (`USE_FULL_SCREEN_INTENT`):** On Android 14+ or restricted OEMs, automatic full-screen launch may be limited by the OS; tapping the notification always opens the attendance prompt.
-- **OEM Battery Optimization:** Aggressive background battery savers on some devices may delay alarms unless BellSync is excluded in system battery settings.
+- **OEM Battery Optimization:** Aggressive background battery savers on some devices may delay alarms unless ClassPing is excluded in system battery settings.
 
 ---
 

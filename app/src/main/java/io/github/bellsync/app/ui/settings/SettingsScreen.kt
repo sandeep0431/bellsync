@@ -553,7 +553,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
-                            onClick = { exportTimetableJsonLauncher.launch("bellsync-timetable.json") },
+                            onClick = { exportTimetableJsonLauncher.launch("classping-timetable.json") },
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 44.dp),
@@ -562,7 +562,7 @@ fun SettingsScreen(
                             Text("Share JSON")
                         }
                         OutlinedButton(
-                            onClick = { exportCsvLauncher.launch("bellsync-timetable.csv") },
+                            onClick = { exportCsvLauncher.launch("classping-timetable.csv") },
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 44.dp),
@@ -613,7 +613,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
-                            onClick = { exportLauncher.launch("bellsync-backup.json") },
+                            onClick = { exportLauncher.launch("classping-backup.json") },
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 44.dp),
@@ -668,7 +668,7 @@ fun SettingsScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "About BellSync & privacy",
+                                text = "About ClassPing & privacy",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )

@@ -1,7 +1,7 @@
-# BellSync — Build Guide
+# ClassPing — Build Guide
 
 ## 1. Purpose
-BellSync is an offline-first Android attendance assistant. A student imports a timetable image, reviews OCR results, corrects or manually adds classes, and receives a silent attendance prompt at scheduled class times. Attendance is stored locally.
+ClassPing is an offline-first Android attendance assistant. A student imports a timetable image, reviews OCR results, corrects or manually adds classes, and receives a silent attendance prompt at scheduled class times. Attendance is stored locally.
 
 This guide is intended for an AI coding agent (Google Antigravity) and human developer. Build in small, verifiable phases. Do not claim features work until they compile and have been tested on a real Android device.
 
@@ -15,7 +15,7 @@ This guide is intended for an AI coding agent (Google Antigravity) and human dev
 - OCR results must be reviewed and confirmed before they become the active timetable.
 - Users can manually add, edit, duplicate, disable, and delete timetable classes.
 - Attendance records must be editable by the user.
-- Do not attempt to mark attendance inside third-party college apps or portals. BellSync maintains its own records.
+- Do not attempt to mark attendance inside third-party college apps or portals. ClassPing maintains its own records.
 - Respect Android permission gates and background-launch restrictions. Never bypass OS restrictions.
 
 ## 3. Technology stack
@@ -39,7 +39,7 @@ Use current stable versions compatible with the selected Android Gradle Plugin a
 
 ## 4. Build setup
 1. Create a native Android Studio project with Kotlin and Compose.
-2. Set a clear application ID, for example `io.github.<owner>.bellsync`; do not invent the owner's GitHub identity.
+2. Set a clear application ID, for example `io.github.<owner>.ClassPing`; do not invent the owner's GitHub identity.
 3. Set `minSdk` based on chosen dependency/device support; document it.
 4. Target a current Android SDK.
 5. Configure Compose, Room, DataStore, ML Kit, and optional CameraX.

@@ -37,17 +37,17 @@ data class AvailableUpdate(
 )
 
 /**
- * Checks GitHub Releases API for newer BellSync versions without any backend server.
+ * Checks GitHub Releases API for newer ClassPing versions without any backend server.
  * Enforces HTTPS, strict host/path allowlists, disabled redirects, and a 512 KB cap.
  */
 object AppUpdateChecker {
 
     private const val LATEST_RELEASE_API_URL =
-        "https://api.github.com/repos/sandeep0431/bellsync/releases/latest"
+        "https://api.github.com/repos/sandeep0431/classping/releases/latest"
     private const val ALLOWED_DOWNLOAD_PREFIX =
-        "https://github.com/sandeep0431/bellsync/releases/download/"
+        "https://github.com/sandeep0431/classping/releases/download/"
     private const val ALLOWED_RELEASE_PAGE_PREFIX =
-        "https://github.com/sandeep0431/bellsync/releases/"
+        "https://github.com/sandeep0431/classping/releases/"
     private const val MAX_RESPONSE_BYTES = 512 * 1024
 
     private val json = Json {
@@ -73,14 +73,14 @@ object AppUpdateChecker {
         if (!isNewerVersion(release.tagName, currentVersion)) return null
 
         val releasePage = release.htmlUrl.takeIf { isAllowedReleasePageUrl(it) }
-            ?: "https://github.com/sandeep0431/bellsync/releases/latest"
+            ?: "https://github.com/sandeep0431/classping/releases/latest"
 
         val matchingAssetUrl = pickMatchingApkUrl(release.assets, supportedAbis)
             ?: releasePage
 
         return AvailableUpdate(
             latestVersion = normalizeVersionString(release.tagName),
-            title = release.name.ifBlank { "BellSync ${release.tagName}" },
+            title = release.name.ifBlank { "ClassPing ${release.tagName}" },
             releaseNotes = release.body.trim().take(400),
             releasePageUrl = releasePage,
             downloadUrl = matchingAssetUrl
@@ -143,7 +143,7 @@ object AppUpdateChecker {
             connectTimeout = 8_000
             readTimeout = 8_000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "BellSync-Android")
+            setRequestProperty("User-Agent", "ClassPing-Android")
         }
         return try {
             val code = conn.responseCode

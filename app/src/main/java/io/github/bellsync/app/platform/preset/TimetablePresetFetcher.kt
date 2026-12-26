@@ -27,10 +27,10 @@ data class TimetablePresetIndex(
 object TimetablePresetFetcher {
 
     const val DEFAULT_INDEX_URL =
-        "https://raw.githubusercontent.com/sandeep0431/bellsync/main/timetables/index.json"
+        "https://raw.githubusercontent.com/sandeep0431/classping/main/timetables/index.json"
 
     private const val ALLOWED_HOST = "raw.githubusercontent.com"
-    private const val ALLOWED_PATH_PREFIX = "/sandeep0431/bellsync/"
+    private const val ALLOWED_PATH_PREFIX = "/sandeep0431/classping/"
     private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024 // 2 MB
 
     private val json = Json {

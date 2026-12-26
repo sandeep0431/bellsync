@@ -1,11 +1,11 @@
-# BellSync — Product and Technical Plan
+# ClassPing — Product and Technical Plan
 
 ## 1. Product vision
-**BellSync** is an open-source, offline-first Android attendance companion. Students add a weekly timetable once, then receive a silent visual prompt at class time to record whether they are attending.
+**ClassPing** is an open-source, offline-first Android attendance companion. Students add a weekly timetable once, then receive a silent visual prompt at class time to record whether they are attending.
 
 Tagline: **“Sync your timetable. Confirm your attendance.”**
 
-BellSync records self-reported attendance locally. It does not integrate with or automate a college's third-party attendance portal.
+ClassPing records self-reported attendance locally. It does not integrate with or automate a college's third-party attendance portal.
 
 ## 2. Goals
 - Reduce friction of remembering to record attendance.

@@ -1,4 +1,4 @@
-# BellSync — UI and Visual Design Specification
+# ClassPing — UI and Visual Design Specification
 
 ## 1. Design direction
 Create a clean, polished, calm, student-focused interface. It should feel like a carefully designed productivity app—not a flashy AI demo.
@@ -140,7 +140,7 @@ Use native Material fields, time pickers, and day chips. Errors should be inline
 This screen is the central interaction. It must be clean, instantly readable, and distraction-free.
 
 Content:
-- Small app label “BellSync”
+- Small app label “ClassPing”
 - Subject name as primary title
 - Time range
 - Optional room/faculty metadata
@@ -184,7 +184,7 @@ Sections:
 - Data: export, delete all.
 - About: version, privacy, GitHub repository.
 
-Permission rows should show Granted / Needed / Restricted accurately, with an explanatory action. Do not imply BellSync can force a permission.
+Permission rows should show Granted / Needed / Restricted accurately, with an explanatory action. Do not imply ClassPing can force a permission.
 
 ## 7. Interaction principles
 - Actions should have clear labels.
@@ -207,7 +207,7 @@ Permission rows should show Granted / Needed / Restricted accurately, with an ex
 - Test with TalkBack.
 
 ## 9. UI implementation instructions for Antigravity
-- Build reusable Compose components: `BellSyncTopBar`, `ClassRow`, `AttendanceStatusChip`, `PrimaryButton`, `EmptyState`, `PermissionStatusRow`, `AttendanceSummary`.
+- Build reusable Compose components: `ClassPingTopBar`, `ClassRow`, `AttendanceStatusChip`, `PrimaryButton`, `EmptyState`, `PermissionStatusRow`, `AttendanceSummary`.
 - Centralize colors, typography, dimensions, and shapes in the theme.
 - Do not hardcode styling independently across every screen.
 - Avoid decorative placeholders and fake data in release builds.

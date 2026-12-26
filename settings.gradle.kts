@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BellSync"
+rootProject.name = "ClassPing"
 include(":app")
