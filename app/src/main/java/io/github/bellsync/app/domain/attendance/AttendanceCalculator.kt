@@ -1,5 +1,6 @@
 package io.github.bellsync.app.domain.attendance
 
+import io.github.bellsync.app.data.local.entity.AttendanceRecordEntity
 import io.github.bellsync.app.data.local.entity.AttendanceStatus
 import io.github.bellsync.app.domain.model.AttendanceProjection
 import io.github.bellsync.app.domain.model.AttendanceRecordItem
@@ -36,6 +37,31 @@ object AttendanceCalculator {
             }
         }
 
+        val conducted = present + absent
+        val percentage = if (conducted == 0) null else (present * 100.0) / conducted
+        return AttendanceCounts(
+            present = present,
+            absent = absent,
+            pending = pending,
+            cancelled = cancelled,
+            conducted = conducted,
+            percentage = percentage
+        )
+    }
+
+    fun calculateCountsFromEntities(records: List<AttendanceRecordEntity>): AttendanceCounts {
+        var present = 0
+        var absent = 0
+        var pending = 0
+        var cancelled = 0
+        for (record in records) {
+            when (record.status) {
+                AttendanceStatus.PRESENT -> present++
+                AttendanceStatus.ABSENT -> absent++
+                AttendanceStatus.PENDING -> pending++
+                AttendanceStatus.CANCELLED -> cancelled++
+            }
+        }
         val conducted = present + absent
         val percentage = if (conducted == 0) null else (present * 100.0) / conducted
         return AttendanceCounts(

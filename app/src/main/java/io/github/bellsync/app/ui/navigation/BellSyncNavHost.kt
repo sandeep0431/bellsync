@@ -16,6 +16,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -56,7 +57,11 @@ private val bottomDestinations = listOf(
 )
 
 @Composable
-fun BellSyncAppScaffold(viewModel: BellSyncViewModel) {
+fun BellSyncAppScaffold(
+    viewModel: BellSyncViewModel,
+    requestedRoute: String? = null,
+    onRequestedRouteHandled: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val preferences by viewModel.userPreferences.collectAsStateWithLifecycle()
     val timetableClasses by viewModel.timetableClasses.collectAsStateWithLifecycle()
@@ -83,6 +88,13 @@ fun BellSyncAppScaffold(viewModel: BellSyncViewModel) {
             }
             launchSingleTop = true
             restoreState = route != BellSyncRoutes.HOME
+        }
+    }
+
+    LaunchedEffect(requestedRoute) {
+        if (requestedRoute == BellSyncRoutes.ATTENDANCE) {
+            navigateToTopLevel(BellSyncRoutes.ATTENDANCE)
+            onRequestedRouteHandled()
         }
     }
 

@@ -6,6 +6,12 @@ import io.github.bellsync.app.data.preferences.AppPreferences
 import io.github.bellsync.app.data.repository.BellSyncRepository
 import io.github.bellsync.app.platform.alarm.AlarmScheduler
 import io.github.bellsync.app.platform.notification.NotificationHelper
+import io.github.bellsync.app.widget.AttendanceWidgetProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 class AppContainer(application: Application) {
     val database: BellSyncDatabase by lazy { BellSyncDatabase.getInstance(application) }
@@ -24,9 +30,22 @@ class BellSyncApplication : Application() {
     lateinit var container: AppContainer
         private set
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
         container.notificationHelper.ensureSilentChannel()
+
+        // Automatically keep the home-screen attendance widget synced with Room & DataStore changes.
+        appScope.launch {
+            combine(
+                container.repository.observeTimetableClasses(),
+                container.repository.observeAttendanceRecords(),
+                container.preferences.preferencesFlow
+            ) { _, _, _ -> Unit }.collect {
+                AttendanceWidgetProvider.refreshAll(this@BellSyncApplication)
+            }
+        }
     }
 }
