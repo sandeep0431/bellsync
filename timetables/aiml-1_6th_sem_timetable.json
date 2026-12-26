@@ -1,0 +1,278 @@
+{
+  "title": "AIML-1 (6th Sem) - VSSUT, ODISHA, BURLA — 6TH SEMESTER B.TECH (AI-ML) TIME TABLE (Effective from 04/01/2027)",
+  "days_schedule": {
+    "Monday": [
+      {
+        "start": "09:00",
+        "end": "10:00",
+        "subject": "FREE",
+        "details_as_shown": ["MON", "1ST", "9:00-10:00 AM"]
+      },
+      {
+        "start": "10:00",
+        "end": "11:00",
+        "subject": "FREE",
+        "details_as_shown": ["MON", "2ND", "10:00-11:00 AM"]
+      },
+      {
+        "start": "11:00",
+        "end": "12:00",
+        "subject": "FREE",
+        "details_as_shown": ["MON", "3RD", "11:00-12:00 PM"]
+      },
+      {
+        "start": "12:00",
+        "end": "13:00",
+        "subject": "FREE",
+        "details_as_shown": ["MON", "4TH", "12:00-1:00 PM"]
+      },
+      {
+        "start": "13:00",
+        "end": "14:00",
+        "subject": "FREE",
+        "details_as_shown": ["MON", "LUNCH", "1:00-2:00 PM"]
+      },
+      {
+        "start": "14:00",
+        "end": "15:00",
+        "subject": "DL",
+        "faculty": "GF5",
+        "room": "A-32",
+        "details_as_shown": ["MON", "5TH", "2:00-3:00 PM", "DL (GF5)", "A-32"]
+      },
+      {
+        "start": "15:00",
+        "end": "16:00",
+        "subject": "IOT",
+        "faculty": "SD",
+        "room": "A-32",
+        "details_as_shown": ["MON", "6TH", "3:00-4:00 PM", "IOT (SD)", "A-32"]
+      },
+      {
+        "start": "16:00",
+        "end": "17:00",
+        "subject": "CN",
+        "faculty": "KKS",
+        "room": "A-32",
+        "details_as_shown": ["MON", "7TH", "4:00-5:00 PM", "CN (KKS)", "A-32"]
+      }
+    ],
+    "Tuesday": [
+      {
+        "start": "09:00",
+        "end": "10:00",
+        "subject": "EE",
+        "room": "A-32",
+        "details_as_shown": ["TUE", "1ST", "9:00-10:00 AM", "EE", "A-32"]
+      },
+      {
+        "start": "10:00",
+        "end": "11:00",
+        "subject": "CN",
+        "faculty": "KKS",
+        "room": "A-32",
+        "details_as_shown": ["TUE", "2ND", "10:00-11:00 AM", "CN (KKS)", "A-32"]
+      },
+      {
+        "start": "11:00",
+        "end": "12:00",
+        "subject": "FREE",
+        "details_as_shown": ["TUE", "3RD", "11:00-12:00 PM"]
+      },
+      {
+        "start": "12:00",
+        "end": "13:00",
+        "subject": "FREE",
+        "details_as_shown": ["TUE", "4TH", "12:00-1:00 PM"]
+      },
+      {
+        "start": "13:00",
+        "end": "14:00",
+        "subject": "FREE",
+        "details_as_shown": ["TUE", "LUNCH", "1:00-2:00 PM"]
+      },
+      {
+        "start": "14:00",
+        "end": "15:00",
+        "subject": "FREE",
+        "details_as_shown": ["TUE", "5TH", "2:00-3:00 PM"]
+      },
+      {
+        "start": "15:00",
+        "end": "17:00",
+        "subject": "CN LAB",
+        "faculty": "KKS, GF",
+        "room": "CS-105",
+        "note": "Upper lab slot (AIML-1)",
+        "details_as_shown": ["TUE", "6TH & 7TH", "3:00-5:00 PM", "CN LAB (KKS, GF) CS-105"]
+      }
+    ],
+    "Wednesday": [
+      {
+        "start": "09:00",
+        "end": "10:00",
+        "subject": "CN",
+        "faculty": "KKS",
+        "room": "A-32",
+        "details_as_shown": ["WED", "1ST", "9:00-10:00 AM", "CN (KKS)", "A-32"]
+      },
+      {
+        "start": "10:00",
+        "end": "11:00",
+        "subject": "IOT",
+        "faculty": "SD",
+        "room": "A-32",
+        "details_as_shown": ["WED", "2ND", "10:00-11:00 AM", "IOT (SD)", "A-32"]
+      },
+      {
+        "start": "11:00",
+        "end": "12:00",
+        "subject": "FREE",
+        "details_as_shown": ["WED", "3RD", "11:00-12:00 PM"]
+      },
+      {
+        "start": "12:00",
+        "end": "13:00",
+        "subject": "FREE",
+        "details_as_shown": ["WED", "4TH", "12:00-1:00 PM"]
+      },
+      {
+        "start": "13:00",
+        "end": "14:00",
+        "subject": "FREE",
+        "details_as_shown": ["WED", "LUNCH", "1:00-2:00 PM"]
+      },
+      {
+        "start": "14:00",
+        "end": "15:00",
+        "subject": "DL",
+        "faculty": "GF5",
+        "room": "A-32",
+        "details_as_shown": ["WED", "5TH", "2:00-3:00 PM", "DL (GF5)", "A-32"]
+      },
+      {
+        "start": "15:00",
+        "end": "16:00",
+        "subject": "EE",
+        "room": "A-32",
+        "details_as_shown": ["WED", "6TH", "3:00-4:00 PM", "EE", "A-32"]
+      },
+      {
+        "start": "16:00",
+        "end": "17:00",
+        "subject": "PE-II",
+        "faculty": "GF5",
+        "room": "A-32",
+        "details_as_shown": ["WED", "7TH", "4:00-5:00 PM", "PE-II (GF5)", "A-32"]
+      }
+    ],
+    "Thursday": [
+      {
+        "start": "09:00",
+        "end": "10:00",
+        "subject": "ED",
+        "room": "A-32",
+        "details_as_shown": ["THU", "1ST", "9:00-10:00 AM", "ED", "A-32"]
+      },
+      {
+        "start": "10:00",
+        "end": "11:00",
+        "subject": "PE-II",
+        "faculty": "GF6",
+        "room": "A-32",
+        "details_as_shown": ["THU", "2ND", "10:00-11:00 AM", "PE-II (GF6)", "A-32"]
+      },
+      {
+        "start": "11:00",
+        "end": "12:00",
+        "subject": "DL",
+        "faculty": "GF5",
+        "room": "A-32",
+        "details_as_shown": ["THU", "3RD", "11:00-12:00 PM", "DL (GF5)", "A-32"]
+      },
+      {
+        "start": "12:00",
+        "end": "13:00",
+        "subject": "IOT",
+        "faculty": "SD",
+        "room": "A-32",
+        "details_as_shown": ["THU", "4TH", "12:00-1:00 PM", "IOT (SD)", "A-32"]
+      },
+      {
+        "start": "13:00",
+        "end": "14:00",
+        "subject": "FREE",
+        "details_as_shown": ["THU", "LUNCH", "1:00-2:00 PM"]
+      },
+      {
+        "start": "14:00",
+        "end": "15:00",
+        "subject": "FREE",
+        "details_as_shown": ["THU", "5TH", "2:00-3:00 PM"]
+      },
+      {
+        "start": "15:00",
+        "end": "17:00",
+        "subject": "CN LAB",
+        "faculty": "KKS, GF",
+        "room": "CS-105",
+        "note": "Upper lab slot (AIML-1)",
+        "details_as_shown": ["THU", "6TH & 7TH", "3:00-5:00 PM", "CN LAB (KKS, GF) CS-105"]
+      }
+    ],
+    "Friday": [
+      {
+        "start": "09:00",
+        "end": "10:00",
+        "subject": "FREE",
+        "details_as_shown": ["FRI", "1ST", "9:00-10:00 AM"]
+      },
+      {
+        "start": "10:00",
+        "end": "11:00",
+        "subject": "FREE",
+        "details_as_shown": ["FRI", "2ND", "10:00-11:00 AM"]
+      },
+      {
+        "start": "11:00",
+        "end": "12:00",
+        "subject": "FREE",
+        "details_as_shown": ["FRI", "3RD", "11:00-12:00 PM"]
+      },
+      {
+        "start": "12:00",
+        "end": "13:00",
+        "subject": "FREE",
+        "details_as_shown": ["FRI", "4TH", "12:00-1:00 PM"]
+      },
+      {
+        "start": "13:00",
+        "end": "14:00",
+        "subject": "FREE",
+        "details_as_shown": ["FRI", "LUNCH", "1:00-2:00 PM"]
+      },
+      {
+        "start": "14:00",
+        "end": "15:00",
+        "subject": "FREE",
+        "details_as_shown": ["FRI", "5TH", "2:00-3:00 PM"]
+      },
+      {
+        "start": "15:00",
+        "end": "16:00",
+        "subject": "ED",
+        "room": "A-32",
+        "details_as_shown": ["FRI", "6TH", "3:00-4:00 PM", "ED", "A-32"]
+      },
+      {
+        "start": "16:00",
+        "end": "17:00",
+        "subject": "EE",
+        "room": "A-32",
+        "details_as_shown": ["FRI", "7TH", "4:00-5:00 PM", "EE", "A-32"]
+      }
+    ],
+    "Saturday": [],
+    "Sunday": []
+  }
+}

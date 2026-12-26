@@ -11,6 +11,18 @@
       "name": "CSE-B2 (6th Sem)",
       "description": "Mon–Fri schedule (FREE slots skipped automatically).",
       "url": "https://raw.githubusercontent.com/sandeep0431/classping/main/timetables/cse-b2_6th_sem_timetable.json"
+    },
+    {
+      "id": "aiml-1-6th-sem",
+      "name": "AIML-1 (6th Sem)",
+      "description": "VSSUT, Odisha, Burla — 6th Semester B.Tech (AI-ML) Time Table (Effective from 04/01/2027).",
+      "url": "https://raw.githubusercontent.com/sandeep0431/classping/main/timetables/aiml-1_6th_sem_timetable.json"
+    },
+    {
+      "id": "aiml-2-6th-sem",
+      "name": "AIML-2 (6th Sem)",
+      "description": "VSSUT, Odisha, Burla — 6th Semester B.Tech (AI-ML) Time Table (Effective from 04/01/2027).",
+      "url": "https://raw.githubusercontent.com/sandeep0431/classping/main/timetables/aiml-2_6th_sem_timetable.json"
     }
   ]
 }
