@@ -86,8 +86,9 @@ fun SettingsScreen(
     onExportJson: suspend () -> String,
     onExportTimetableJson: suspend () -> String,
     onExportCsv: suspend () -> String,
+    onExportExcel: suspend () -> ByteArray,
     onImportJson: (String, (Result<Int>) -> Unit) -> Unit,
-    onImportTimetableFile: (String, (Result<io.github.bellsync.app.data.repository.TimetableImportResult>) -> Unit) -> Unit,
+    onImportTimetableFileBytes: (ByteArray, (Result<io.github.bellsync.app.data.repository.TimetableImportResult>) -> Unit) -> Unit,
     onFetchPresets: ((Result<List<io.github.bellsync.app.platform.preset.TimetablePreset>>) -> Unit) -> Unit,
     onImportPreset: (io.github.bellsync.app.platform.preset.TimetablePreset, (Result<io.github.bellsync.app.data.repository.TimetableImportResult>) -> Unit) -> Unit,
     onCheckForUpdate: ((Result<io.github.bellsync.app.platform.update.AvailableUpdate?>) -> Unit) -> Unit,
@@ -203,6 +204,22 @@ fun SettingsScreen(
         }
     }
 
+    val exportExcelLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val payload = onExportExcel()
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(payload)
+                }
+                snackbarHostState.showSnackbar("Excel workbook exported (Timetable + Attendance)")
+            }
+        }
+    }
+
     val importTimetableFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -210,24 +227,30 @@ fun SettingsScreen(
             scope.launch {
                 val readResult = runCatching {
                     context.contentResolver.openInputStream(uri)?.use { stream ->
-                        io.github.bellsync.app.platform.preset.TimetablePresetFetcher.readBoundedUtf8(
+                        io.github.bellsync.app.data.backup.XlsxWorkbookReader.readBoundedBytes(
                             stream,
-                            2 * 1024 * 1024
+                            io.github.bellsync.app.data.backup.XlsxWorkbookReader.MAX_RAW_BYTES
                         )
                     }
                 }
                 readResult.fold(
-                    onSuccess = { raw ->
-                        if (raw != null) {
-                            onImportTimetableFile(raw) { result ->
+                    onSuccess = { bytes ->
+                        if (bytes != null) {
+                            onImportTimetableFileBytes(bytes) { result ->
                                 scope.launch {
                                     result.fold(
                                         onSuccess = { summary ->
-                                            val dupText = if (summary.skippedDuplicates > 0) " (${summary.skippedDuplicates} duplicate skipped)" else ""
-                                            snackbarHostState.showSnackbar("Added ${summary.added} classes$dupText")
+                                            val parts = buildList {
+                                                if (summary.added > 0) add("${summary.added} classes")
+                                                if (summary.attendanceAdded > 0) add("${summary.attendanceAdded} attendance")
+                                            }
+                                            val addedText = if (parts.isNotEmpty()) parts.joinToString(" & ") else "0 new items"
+                                            val totalDup = summary.skippedDuplicates + summary.attendanceDuplicates
+                                            val dupText = if (totalDup > 0) " ($totalDup duplicate skipped)" else ""
+                                            snackbarHostState.showSnackbar("Added $addedText$dupText")
                                         },
                                         onFailure = { err ->
-                                            snackbarHostState.showSnackbar(err.localizedMessage ?: "Invalid JSON/CSV file")
+                                            snackbarHostState.showSnackbar(err.localizedMessage ?: "Invalid JSON/Excel/CSV file")
                                         }
                                     )
                                 }
@@ -540,11 +563,11 @@ fun SettingsScreen(
 
             item {
                 SettingsSection(
-                    title = "Share & import timetable",
+                    title = "Share & import (JSON / Excel / CSV)",
                     icon = Icons.Outlined.CalendarMonth
                 ) {
                     Text(
-                        text = "Share a clean timetable file (without personal attendance) as JSON or CSV for Excel/Google Sheets, or load a preset from GitHub.",
+                        text = "Import or export timetables and attendance as JSON, Excel (.xlsx), or CSV — or load a preset from GitHub. Excel supports timetable rows, attendance logs (Subject, Date, Status), and summary sheets (Subject, Attended, Total).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -572,13 +595,22 @@ fun SettingsScreen(
                         }
                     }
                     OutlinedButton(
+                        onClick = { exportExcelLauncher.launch("classping-data.xlsx") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 44.dp),
+                        shape = CircleShape
+                    ) {
+                        Text("Export Excel workbook (.xlsx)")
+                    }
+                    OutlinedButton(
                         onClick = { importTimetableFileLauncher.launch(arrayOf("*/*")) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 44.dp),
                         shape = CircleShape
                     ) {
-                        Text("Import JSON or CSV file")
+                        Text("Import JSON, Excel (.xlsx), or CSV")
                     }
                     OutlinedButton(
                         onClick = {

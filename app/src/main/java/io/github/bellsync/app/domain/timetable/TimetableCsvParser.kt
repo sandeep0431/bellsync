@@ -19,21 +19,26 @@ object TimetableCsvParser {
     private const val MAX_CSV_ROWS = 500
 
     fun parse(rawCsv: String, defaultOffsetMinutes: Int = -5): CsvParseResult {
-        val lines = rawCsv
+        val rows = rawCsv
             .removePrefix("\uFEFF") // Strip UTF-8 BOM from Excel exports
             .lineSequence()
             .map { it.trim() }
             .filter { it.isNotBlank() }
             .take(MAX_CSV_ROWS + 1)
+            .map { splitCsvLine(it) }
             .toList()
+        return parseRows(rows, defaultOffsetMinutes)
+    }
 
-        if (lines.isEmpty()) return CsvParseResult(emptyList(), 0)
+    fun parseRows(rows: List<List<String>>, defaultOffsetMinutes: Int = -5): CsvParseResult {
+        val nonEmpty = rows.filter { row -> row.any { it.isNotBlank() } }.take(MAX_CSV_ROWS + 1)
+        if (nonEmpty.isEmpty()) return CsvParseResult(emptyList(), 0)
 
-        val firstCols = splitCsvLine(lines.first()).map { it.lowercase().trim() }
+        val firstCols = nonEmpty.first().map { it.lowercase().trim() }
         val hasHeader = firstCols.any { it.contains("subject") || it.contains("course") } &&
             firstCols.any { it.contains("day") }
 
-        val dataLines = if (hasHeader) lines.drop(1) else lines
+        val dataRows = if (hasHeader) nonEmpty.drop(1) else nonEmpty
 
         val subjectIdx = if (hasHeader) {
             firstCols.indexOfFirst { it.contains("subject") || it.contains("course") }.takeIf { it >= 0 } ?: 0
@@ -63,8 +68,7 @@ object TimetableCsvParser {
         val parsed = mutableListOf<BackupTimetableClass>()
         var skipped = 0
 
-        for (line in dataLines) {
-            val cols = splitCsvLine(line)
+        for (cols in dataRows) {
             val subject = cols.getOrNull(subjectIdx)?.trim().orEmpty()
             val dayRaw = cols.getOrNull(dayIdx)?.trim().orEmpty()
             val startRaw = cols.getOrNull(startIdx)?.trim().orEmpty()
@@ -72,8 +76,10 @@ object TimetableCsvParser {
 
             val day = dayRaw.toIntOrNull()?.takeIf { it in 1..7 }
                 ?: TimetableOcrParser.parseDayOfWeek(dayRaw)
-            val startMin = TimeParser.parseSingleTime(startRaw)
-            val endMin = TimeParser.parseSingleTime(endRaw)
+            val startNormalized = io.github.bellsync.app.data.backup.XlsxWorkbookReader.excelSerialToTime(startRaw) ?: startRaw
+            val endNormalized = io.github.bellsync.app.data.backup.XlsxWorkbookReader.excelSerialToTime(endRaw) ?: endRaw
+            val startMin = TimeParser.parseSingleTime(startNormalized)
+            val endMin = TimeParser.parseSingleTime(endNormalized)
 
             if (subject.isBlank() || day == null || startMin == null || endMin == null || startMin >= endMin) {
                 skipped++

@@ -27,7 +27,9 @@ import kotlinx.serialization.json.Json
 data class TimetableImportResult(
     val added: Int,
     val skippedDuplicates: Int,
-    val skippedInvalid: Int = 0
+    val skippedInvalid: Int = 0,
+    val attendanceAdded: Int = 0,
+    val attendanceDuplicates: Int = 0
 )
 
 class BellSyncRepository(
@@ -434,30 +436,71 @@ class BellSyncRepository(
         return io.github.bellsync.app.domain.timetable.TimetableCsvParser.export(classes)
     }
 
+    suspend fun exportExcelWorkbook(defaultTargetPercent: Int): ByteArray {
+        val classes = timetableDao.getAllWithSubject().map { row ->
+            TimetableClassItem(
+                id = row.timetableClass.id,
+                subjectId = row.subject.id,
+                subjectName = row.subject.name,
+                dayOfWeek = row.timetableClass.dayOfWeek,
+                startMinutesOfDay = row.timetableClass.startMinutesOfDay,
+                endMinutesOfDay = row.timetableClass.endMinutesOfDay,
+                room = row.timetableClass.roomOverride ?: row.subject.room,
+                faculty = row.timetableClass.facultyOverride ?: row.subject.facultyName,
+                reminderOffsetMinutes = row.timetableClass.reminderOffsetMinutes,
+                enabled = row.timetableClass.enabled,
+                notes = row.timetableClass.notes
+            )
+        }
+        val records = attendanceDao.getAll().map { it.toDomain() }
+        val sheets = io.github.bellsync.app.domain.timetable.SpreadsheetImportParser.buildExportSheets(
+            classes = classes,
+            attendanceRecords = records,
+            defaultTargetPercent = defaultTargetPercent
+        )
+        return io.github.bellsync.app.data.backup.XlsxWorkbookWriter.write(sheets)
+    }
+
     suspend fun importBackupJson(rawJson: String): Result<Int> = runCatching {
         val backup = json.decodeFromString<BellSyncBackup>(rawJson)
         val summary = importClassesDeduplicated(backup.classes, backup.subjects)
-        database.withTransaction {
-            val subjectIdByName = subjectDao.getAll().associate { it.name.lowercase() to it.id }
-            for (r in backup.attendanceRecords) {
-                val subjectId = subjectIdByName[r.subjectName.lowercase()]
-                val status = runCatching { AttendanceStatus.valueOf(r.status) }
-                    .getOrDefault(AttendanceStatus.PENDING)
-                attendanceDao.insertIgnore(
-                    AttendanceRecordEntity(
-                        timetableClassId = null,
-                        subjectId = subjectId,
-                        subjectNameSnapshot = r.subjectName,
-                        timeRangeSnapshot = r.timeRangeSnapshot,
-                        occurrenceDate = r.occurrenceDate,
-                        status = status,
-                        respondedAtEpochMillis = r.respondedAtEpochMillis,
-                        manuallyEdited = r.manuallyEdited
-                    )
-                )
-            }
-        }
+        importAttendanceDeduplicated(backup.attendanceRecords, backup.subjects)
         summary.added
+    }
+
+    suspend fun importFileBytes(
+        bytes: ByteArray,
+        defaultOffsetMinutes: Int = -5
+    ): Result<TimetableImportResult> = runCatching {
+        if (bytes.isEmpty()) error("File is empty")
+        if (io.github.bellsync.app.data.backup.XlsxWorkbookReader.isXlsxHeader(bytes)) {
+            val workbook = io.github.bellsync.app.data.backup.XlsxWorkbookReader.read(bytes)
+            val parsed = io.github.bellsync.app.domain.timetable.SpreadsheetImportParser.parseWorkbook(
+                workbook = workbook,
+                defaultOffsetMinutes = defaultOffsetMinutes
+            )
+            if (parsed.classes.isEmpty() && parsed.attendanceRecords.isEmpty()) {
+                error("No timetable or attendance rows found in Excel file. Use headers like Subject, Day, Start, End or Subject, Date, Status or Subject, Attended, Total.")
+            }
+            val classSummary = if (parsed.classes.isNotEmpty()) {
+                importClassesDeduplicated(parsed.classes, parsed.subjects)
+            } else {
+                TimetableImportResult(0, 0)
+            }
+            val (attAdded, attDup) = if (parsed.attendanceRecords.isNotEmpty()) {
+                importAttendanceDeduplicated(parsed.attendanceRecords, parsed.subjects)
+            } else {
+                0 to 0
+            }
+            classSummary.copy(
+                skippedInvalid = classSummary.skippedInvalid + parsed.skippedRows,
+                attendanceAdded = attAdded,
+                attendanceDuplicates = attDup
+            )
+        } else {
+            val text = bytes.toString(Charsets.UTF_8)
+            importTimetableAuto(text, defaultOffsetMinutes).getOrThrow()
+        }
     }
 
     suspend fun importTimetableAuto(
@@ -478,41 +521,108 @@ class BellSyncRepository(
             } else {
                 val backup = json.decodeFromString<BellSyncBackup>(trimmed)
                 val summary = importClassesDeduplicated(backup.classes, backup.subjects)
-                if (backup.attendanceRecords.isNotEmpty()) {
-                    database.withTransaction {
-                        val subjectIdByName = subjectDao.getAll().associate { it.name.lowercase() to it.id }
-                        for (r in backup.attendanceRecords) {
-                            val subjectId = subjectIdByName[r.subjectName.lowercase()]
-                            val status = runCatching { AttendanceStatus.valueOf(r.status) }
-                                .getOrDefault(AttendanceStatus.PENDING)
-                            attendanceDao.insertIgnore(
-                                AttendanceRecordEntity(
-                                    timetableClassId = null,
-                                    subjectId = subjectId,
-                                    subjectNameSnapshot = r.subjectName,
-                                    timeRangeSnapshot = r.timeRangeSnapshot,
-                                    occurrenceDate = r.occurrenceDate,
-                                    status = status,
-                                    respondedAtEpochMillis = r.respondedAtEpochMillis,
-                                    manuallyEdited = r.manuallyEdited
-                                )
-                            )
-                        }
-                    }
+                val (attAdded, attDup) = if (backup.attendanceRecords.isNotEmpty()) {
+                    importAttendanceDeduplicated(backup.attendanceRecords, backup.subjects)
+                } else {
+                    0 to 0
                 }
-                summary
+                summary.copy(attendanceAdded = attAdded, attendanceDuplicates = attDup)
             }
         } else {
-            val csvResult = io.github.bellsync.app.domain.timetable.TimetableCsvParser.parse(
+            val parsed = io.github.bellsync.app.domain.timetable.SpreadsheetImportParser.parseCsv(
                 rawCsv = trimmed,
                 defaultOffsetMinutes = defaultOffsetMinutes
             )
-            if (csvResult.classes.isEmpty()) {
-                error("No valid timetable rows found. Expected columns: Subject,Day,Start,End,Room,Faculty")
+            if (parsed.classes.isEmpty() && parsed.attendanceRecords.isEmpty()) {
+                error("No valid rows found. Expected timetable (Subject,Day,Start,End) or attendance (Subject,Date,Status or Subject,Attended,Total).")
             }
-            val summary = importClassesDeduplicated(csvResult.classes)
-            summary.copy(skippedInvalid = csvResult.skippedRows)
+            val classSummary = if (parsed.classes.isNotEmpty()) {
+                importClassesDeduplicated(parsed.classes, parsed.subjects)
+            } else {
+                TimetableImportResult(0, 0)
+            }
+            val (attAdded, attDup) = if (parsed.attendanceRecords.isNotEmpty()) {
+                importAttendanceDeduplicated(parsed.attendanceRecords, parsed.subjects)
+            } else {
+                0 to 0
+            }
+            classSummary.copy(
+                skippedInvalid = classSummary.skippedInvalid + parsed.skippedRows,
+                attendanceAdded = attAdded,
+                attendanceDuplicates = attDup
+            )
         }
+    }
+
+    private suspend fun importAttendanceDeduplicated(
+        records: List<BackupAttendanceRecord>,
+        subjects: List<BackupSubject> = emptyList()
+    ): Pair<Int, Int> = database.withTransaction {
+        val subjectIdByName = subjectDao.getAll().associate { it.name.trim().lowercase() to it.id }.toMutableMap()
+        for (s in subjects) {
+            val clean = s.name.trim().take(120)
+            if (clean.isBlank()) continue
+            val key = clean.lowercase()
+            if (key !in subjectIdByName) {
+                subjectIdByName[key] = getOrCreateSubject(
+                    clean,
+                    s.facultyName?.trim()?.take(100)?.takeIf { it.isNotBlank() },
+                    s.room?.trim()?.take(60)?.takeIf { it.isNotBlank() },
+                    s.attendanceTargetPercent?.coerceIn(1, 100)
+                )
+            } else if (s.attendanceTargetPercent != null) {
+                val existing = subjectDao.getById(subjectIdByName[key]!!)
+                if (existing != null && existing.attendanceTargetPercent == null) {
+                    subjectDao.update(existing.copy(attendanceTargetPercent = s.attendanceTargetPercent.coerceIn(1, 100)))
+                }
+            }
+        }
+
+        data class AttendanceKey(val subject: String, val date: String, val timeRange: String)
+        val existingKeys = attendanceDao.getAll().map { rec ->
+            AttendanceKey(
+                subject = rec.subjectNameSnapshot.trim().lowercase(),
+                date = rec.occurrenceDate.trim(),
+                timeRange = rec.timeRangeSnapshot.trim().lowercase()
+            )
+        }.toMutableSet()
+
+        var added = 0
+        var skippedDup = 0
+        for (r in records.take(1000)) {
+            val cleanSubject = r.subjectName.trim().take(120)
+            val cleanDate = r.occurrenceDate.trim().take(32)
+            val cleanTime = r.timeRangeSnapshot.trim().take(60)
+            if (cleanSubject.isBlank() || cleanDate.isBlank()) continue
+
+            val key = AttendanceKey(cleanSubject.lowercase(), cleanDate, cleanTime.lowercase())
+            if (key in existingKeys) {
+                skippedDup++
+                continue
+            }
+            existingKeys += key
+
+            val subjectId = subjectIdByName[cleanSubject.lowercase()]
+                ?: getOrCreateSubject(cleanSubject, null, null).also {
+                    subjectIdByName[cleanSubject.lowercase()] = it
+                }
+            val status = runCatching { AttendanceStatus.valueOf(r.status) }
+                .getOrDefault(AttendanceStatus.PENDING)
+            attendanceDao.insertIgnore(
+                AttendanceRecordEntity(
+                    timetableClassId = null,
+                    subjectId = subjectId,
+                    subjectNameSnapshot = cleanSubject,
+                    timeRangeSnapshot = cleanTime,
+                    occurrenceDate = cleanDate,
+                    status = status,
+                    respondedAtEpochMillis = r.respondedAtEpochMillis,
+                    manuallyEdited = r.manuallyEdited
+                )
+            )
+            added++
+        }
+        added to skippedDup
     }
 
     suspend fun importClassesDeduplicated(

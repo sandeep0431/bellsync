@@ -11,7 +11,7 @@ ClassPing is an open-source, offline-first Android attendance companion built wi
 - **Weekly Timetable Management:** Add, edit, duplicate, enable/disable, and delete classes with automatic overlap detection.
 - **On-Device Timetable OCR:** Import a timetable image via Android Photo Picker and extract classes locally using **Google ML Kit Text Recognition**. Review, edit, or add missing entries before saving.
 - **Silent Class Reminders:** Uses a dedicated silent notification channel (no sound, no vibration) with `AlarmManager` scheduling, an optional full-screen attendance prompt when permitted by Android, and a notification-tap fallback.
-- **Local Attendance Tracking:** Log **Present**, **Absent**, or **Dismiss (Pending)** per class occurrence, edit historical records (flagged as manually edited), view subject-wise percentages and projections, and export/import local JSON backups.
+- **Local Attendance Tracking:** Log **Present**, **Absent**, or **Dismiss (Pending)** per class occurrence, edit historical records (flagged as manually edited), view subject-wise percentages and projections, and export/import **JSON**, **Excel (`.xlsx`)**, or **CSV** files (supporting timetable sheets, attendance logs `Subject, Date, Status`, and college attendance summaries `Subject, Attended, Total`).
 - **First-Open Permission Onboarding:** Guides users through granting Notifications (`POST_NOTIFICATIONS`), Exact Alarms (`SCHEDULE_EXACT_ALARM`), and Full-Screen Prompt (`USE_FULL_SCREEN_INTENT`) permissions on first launch.
 - **Light, Dark & System Themes:** Adaptive Material 3 theming persisted via DataStore.
 

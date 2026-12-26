@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!-- Monochrome silhouette for Android 13+ themed icons (gap around ping dot) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M278,536a214,214 0,1 0,428 0a214,214 0,1 0,-428 0zM406,520L464,578L586,446L628,486L464,662L364,562z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M634,328a62,62 0,1 0,124 0a62,62 0,1 0,-124 0" />
+</vector>

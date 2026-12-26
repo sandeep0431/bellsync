@@ -329,9 +329,30 @@ class BellSyncViewModel(application: Application) : AndroidViewModel(application
 
     suspend fun exportTimetableCsv(): String = repository.exportTimetableCsv()
 
+    suspend fun exportExcelWorkbook(): ByteArray {
+        val target = preferences.preferencesFlow.first().targetAttendancePercent
+        return repository.exportExcelWorkbook(target)
+    }
+
     fun importBackupJson(rawJson: String, onResult: (Result<Int>) -> Unit) {
         viewModelScope.launch {
             val result = repository.importBackupJson(rawJson)
+            if (result.isSuccess) {
+                alarmScheduler.reconcileAllAlarms()
+            }
+            onResult(result)
+        }
+    }
+
+    fun importTimetableFileBytes(
+        bytes: ByteArray,
+        onResult: (Result<io.github.bellsync.app.data.repository.TimetableImportResult>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val defaultOffset = preferences.preferencesFlow.first().defaultReminderOffsetMinutes
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                repository.importFileBytes(bytes, defaultOffset)
+            }
             if (result.isSuccess) {
                 alarmScheduler.reconcileAllAlarms()
             }
