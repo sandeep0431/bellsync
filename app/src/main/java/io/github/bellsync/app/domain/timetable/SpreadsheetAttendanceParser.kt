@@ -308,6 +308,30 @@ object SpreadsheetImportParser {
         )
     }
 
+    fun buildSampleTemplateSheets(): List<XlsxSheet> = listOf(
+        XlsxSheet(
+            name = "Timetable",
+            rows = listOf(
+                listOf("Subject", "Day", "Start", "End", "Room", "Faculty", "Notes"),
+                listOf("DBMS", "Mon", "09:00", "10:00", "C-201", "Dr. Rao", "Example row - replace with your classes")
+            )
+        ),
+        XlsxSheet(
+            name = "Attendance",
+            rows = listOf(
+                listOf("Subject", "Date", "Time", "Status"),
+                listOf("DBMS", LocalDate.now().toString(), "09:00 - 10:00", "Present")
+            )
+        ),
+        XlsxSheet(
+            name = "Attendance Summary",
+            rows = listOf(
+                listOf("Subject", "Attended", "Total", "Target %"),
+                listOf("DBMS", "18", "20", "75")
+            )
+        )
+    )
+
     internal fun parseStatus(raw: String): AttendanceStatus? {
         return when (raw.trim().lowercase(Locale.ENGLISH)) {
             "present", "p", "yes", "y", "attended", "1" -> AttendanceStatus.PRESENT

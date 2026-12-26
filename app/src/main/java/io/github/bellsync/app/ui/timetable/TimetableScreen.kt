@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
@@ -55,9 +56,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.bellsync.app.data.backup.XlsxWorkbookReader
+import io.github.bellsync.app.data.backup.XlsxWorkbookWriter
 import io.github.bellsync.app.data.repository.TimetableImportResult
 import io.github.bellsync.app.domain.model.TimetableClassItem
 import io.github.bellsync.app.domain.timetable.OverlapDetector
+import io.github.bellsync.app.domain.timetable.SpreadsheetImportParser
 import io.github.bellsync.app.domain.timetable.TimeFormatters
 import io.github.bellsync.app.platform.preset.TimetablePreset
 import io.github.bellsync.app.ui.components.BellSyncTopBar
@@ -91,10 +94,31 @@ fun TimetableScreen(
     var isLoadingPresets by remember { mutableStateOf(false) }
     var presetError by remember { mutableStateOf<String?>(null) }
     var loadedPresets by remember { mutableStateOf<List<TimetablePreset>>(emptyList()) }
+    var importErrorMessage by remember { mutableStateOf<String?>(null) }
     var pendingDeleteClass by remember { mutableStateOf<TimetableClassItem?>(null) }
     var deleteAllStep by remember { mutableIntStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    val saveTemplateLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val bytes = runCatching {
+                    XlsxWorkbookWriter.write(SpreadsheetImportParser.buildSampleTemplateSheets())
+                }.getOrNull()
+                if (bytes != null) {
+                    context.contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
+                    snackbarHostState.showSnackbar("Sample Excel template saved")
+                } else {
+                    snackbarHostState.showSnackbar("Could not create sample template")
+                }
+            }
+        }
+    }
 
     val smartImportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -130,9 +154,8 @@ fun TimetableScreen(
                                     snackbarHostState.showSnackbar(formatImportSummary(summary))
                                 },
                                 onFailure = { err ->
-                                    snackbarHostState.showSnackbar(
-                                        err.localizedMessage ?: "Unsupported or invalid file"
-                                    )
+                                    importErrorMessage = err.localizedMessage
+                                        ?: "Unsupported or invalid file format."
                                 }
                             )
                         }
@@ -192,34 +215,6 @@ fun TimetableScreen(
                             onDismissRequest = { showImportMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Import file (auto-detect)") },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.UploadFile,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                onClick = {
-                                    showImportMenu = false
-                                    smartImportLauncher.launch(arrayOf("*/*"))
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Scan photo (OCR)") },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.DocumentScanner,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                onClick = {
-                                    showImportMenu = false
-                                    onScanTimetable()
-                                }
-                            )
-                            DropdownMenuItem(
                                 text = { Text("Load shared preset") },
                                 leadingIcon = {
                                     Icon(
@@ -242,6 +237,48 @@ fun TimetableScreen(
                                             }
                                         )
                                     }
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Scan photo (OCR)") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DocumentScanner,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showImportMenu = false
+                                    onScanTimetable()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Import backup / Excel / CSV") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.UploadFile,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showImportMenu = false
+                                    smartImportLauncher.launch(arrayOf("*/*"))
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Save sample Excel template") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Description,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showImportMenu = false
+                                    saveTemplateLauncher.launch("classping-template.xlsx")
                                 }
                             )
                         }
@@ -413,6 +450,41 @@ fun TimetableScreen(
                 }
             }
         }
+    }
+
+    importErrorMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { importErrorMessage = null },
+            title = { Text("Couldn't read that file") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "Expected columns:\n• Timetable: Subject, Day, Start, End\n• Attendance: Subject, Date, Status\n• Summary: Subject, Attended, Total",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        importErrorMessage = null
+                        saveTemplateLauncher.launch("classping-template.xlsx")
+                    }
+                ) {
+                    Text("Save sample Excel")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { importErrorMessage = null }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 
     if (showPresetDialog) {

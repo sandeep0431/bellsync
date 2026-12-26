@@ -21,7 +21,8 @@ object ScheduleCalculator {
      */
     fun nextOccurrence(
         item: TimetableClassItem,
-        now: ZonedDateTime
+        now: ZonedDateTime,
+        holidayDates: Set<String> = emptySet()
     ): ScheduledOccurrence {
         val targetDay = DayOfWeek.of(item.dayOfWeek.coerceIn(1, 7))
         val classStartTime = LocalTime.of(item.startMinutesOfDay / 60, item.startMinutesOfDay % 60)
@@ -30,10 +31,12 @@ object ScheduleCalculator {
         var classStartDateTime = ZonedDateTime.of(candidateDate, classStartTime, now.zone)
         var triggerDateTime = classStartDateTime.minusMinutes(item.reminderOffsetMinutes.toLong())
 
-        if (!triggerDateTime.isAfter(now)) {
+        var weeksChecked = 0
+        while ((!triggerDateTime.isAfter(now) || candidateDate.toString() in holidayDates) && weeksChecked < 52) {
             candidateDate = candidateDate.plusWeeks(1)
             classStartDateTime = ZonedDateTime.of(candidateDate, classStartTime, now.zone)
             triggerDateTime = classStartDateTime.minusMinutes(item.reminderOffsetMinutes.toLong())
+            weeksChecked++
         }
 
         return ScheduledOccurrence(

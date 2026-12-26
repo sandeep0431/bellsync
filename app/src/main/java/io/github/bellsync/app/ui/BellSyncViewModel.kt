@@ -275,6 +275,20 @@ class BellSyncViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun addManualAttendanceRecord(
+        subjectName: String,
+        occurrenceDate: String,
+        status: AttendanceStatus
+    ) {
+        viewModelScope.launch {
+            repository.addManualAttendanceRecord(
+                subjectName = subjectName,
+                occurrenceDate = occurrenceDate,
+                status = status
+            )
+        }
+    }
+
     fun recordTodayAttendance(item: TimetableClassItem, status: AttendanceStatus) {
         viewModelScope.launch {
             val todayIso = java.time.LocalDate.now().toString()
@@ -421,6 +435,7 @@ class BellSyncViewModel(application: Application) : AndroidViewModel(application
             if (isHoliday && isoDate == java.time.LocalDate.now().toString()) {
                 alarmScheduler.cancelAllFollowUps()
             }
+            alarmScheduler.reconcileAllAlarms()
         }
     }
 

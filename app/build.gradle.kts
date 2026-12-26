@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.bellsync.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 18
-        versionName = "1.2.2"
+        versionCode = 19
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("en")

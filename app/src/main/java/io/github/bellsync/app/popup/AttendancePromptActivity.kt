@@ -154,6 +154,7 @@ class AttendancePromptActivity : ComponentActivity() {
                                 status = AttendanceStatus.CANCELLED
                             )
                             app.container.alarmScheduler.cancelAllFollowUps()
+                            app.container.alarmScheduler.reconcileAllAlarms()
                             app.container.notificationHelper.cancelNotification(notificationId)
                             savedMessage = "Marked today as holiday"
                             delay(450)

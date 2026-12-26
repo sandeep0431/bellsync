@@ -9,8 +9,12 @@ import io.github.bellsync.app.platform.notification.NotificationHelper
 import io.github.bellsync.app.widget.AttendanceWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class AppContainer(application: Application) {
@@ -32,20 +36,24 @@ class BellSyncApplication : Application() {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
         container.notificationHelper.ensureSilentChannel()
 
-        // Automatically keep the home-screen attendance widget synced with Room & DataStore changes.
+        // Automatically keep the home-screen attendance widget synced with attendance & target changes.
+        // Watches only targetAttendancePercent (not theme/update/holiday flags) and debounces bursty imports.
         appScope.launch {
             combine(
                 container.repository.observeTimetableClasses(),
                 container.repository.observeAttendanceRecords(),
-                container.preferences.preferencesFlow
-            ) { _, _, _ -> Unit }.collect {
-                AttendanceWidgetProvider.refreshAll(this@BellSyncApplication)
-            }
+                container.preferences.preferencesFlow.map { it.targetAttendancePercent }.distinctUntilChanged()
+            ) { _, _, _ -> Unit }
+                .debounce(300L)
+                .collect {
+                    AttendanceWidgetProvider.refreshAll(this@BellSyncApplication)
+                }
         }
     }
 }

@@ -87,7 +87,10 @@ fun HomeScreen(
     var nowTime by remember { mutableStateOf(LocalTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(15_000L)
+            val now = LocalTime.now()
+            val millisUntilNextMinute = (60_000L - (now.second * 1000L) - (now.nano / 1_000_000L))
+                .coerceIn(1_000L, 60_000L)
+            delay(millisUntilNextMinute)
             today = LocalDate.now()
             nowTime = LocalTime.now()
         }

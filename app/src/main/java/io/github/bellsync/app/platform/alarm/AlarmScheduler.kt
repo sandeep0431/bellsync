@@ -27,14 +27,24 @@ class AlarmScheduler(
         }
     }
 
-    suspend fun scheduleClassAlarm(item: TimetableClassItem) {
-        val prefs = preferences.preferencesFlow.first()
-        if (!prefs.remindersEnabled || !item.enabled) {
+    suspend fun scheduleClassAlarm(
+        item: TimetableClassItem,
+        remindersEnabledOverride: Boolean? = null,
+        holidayDatesOverride: Set<String>? = null
+    ) {
+        val prefs = if (remindersEnabledOverride == null || holidayDatesOverride == null) {
+            preferences.preferencesFlow.first()
+        } else {
+            null
+        }
+        val remindersEnabled = remindersEnabledOverride ?: prefs!!.remindersEnabled
+        val holidayDates = holidayDatesOverride ?: prefs!!.holidayDates
+        if (!remindersEnabled || !item.enabled) {
             cancelClassAlarm(item.id)
             return
         }
 
-        val occurrence = ScheduleCalculator.nextOccurrence(item, ZonedDateTime.now())
+        val occurrence = ScheduleCalculator.nextOccurrence(item, ZonedDateTime.now(), holidayDates)
         val triggerMillis = occurrence.triggerTime.toInstant().toEpochMilli()
         val intent = BellSyncAlarmReceiver.createIntent(
             context = context,
@@ -160,7 +170,13 @@ class AlarmScheduler(
             classes.forEach { cancelClassAlarm(it.id) }
             return
         }
-        classes.forEach { scheduleClassAlarm(it) }
+        classes.forEach {
+            scheduleClassAlarm(
+                item = it,
+                remindersEnabledOverride = true,
+                holidayDatesOverride = prefs.holidayDates
+            )
+        }
     }
 
     suspend fun cancelAllFollowUps() {

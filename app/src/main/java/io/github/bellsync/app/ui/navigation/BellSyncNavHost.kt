@@ -342,7 +342,9 @@ fun BellSyncAppScaffold(
             composable(BellSyncRoutes.ATTENDANCE_HISTORY) {
                 AttendanceHistoryScreen(
                     records = attendanceRecords,
+                    availableSubjects = subjectSummaries.map { it.subjectName }.sorted(),
                     onEditRecord = viewModel::editAttendanceRecord,
+                    onAddManualRecord = viewModel::addManualAttendanceRecord,
                     onNavigateBack = { navController.popBackStack() }
                 )
             }

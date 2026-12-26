@@ -8,27 +8,28 @@
 
 An open-source, offline-first Android timetable & attendance companion built with **Kotlin**, **Jetpack Compose**, **Material 3**, **Room**, and **on-device ML Kit OCR**.
 
-[![Latest Release](https://img.shields.io/badge/release-v1.2.1-5B5BF0?style=flat-square)](https://github.com/sandeep0431/classping/releases/tag/v1.2.1)
+[![Latest Release](https://img.shields.io/badge/release-v1.3.0-5B5BF0?style=flat-square)](https://github.com/sandeep0431/classping/releases/tag/v1.3.0)
+[![Total Downloads](https://img.shields.io/github/downloads/sandeep0431/classping/total?style=flat-square&color=2FE0A8)](https://github.com/sandeep0431/classping/releases)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-2FE0A8?style=flat-square)](#build--test)
 [![Offline First](https://img.shields.io/badge/mode-100%25%20offline%20core-2A1E8F?style=flat-square)](#privacy--security)
-[![Tests](https://img.shields.io/badge/unit%20tests-32%2F32%20passed-2E7D32?style=flat-square)](#build--test)
+[![Tests](https://img.shields.io/badge/unit%20tests-36%2F36%20passed-2E7D32?style=flat-square)](#build--test)
 
 </div>
 
 ---
 
-## Direct APK Download (v1.2.1)
+## Direct APK Download (v1.3.0)
 
 Skip the source archives—download the APK directly for your device:
 
 | Architecture | File | Size | Best For |
 | :--- | :--- | :---: | :--- |
-| **`arm64-v8a`** *(Recommended)* | [**Download APK**](https://github.com/sandeep0431/classping/releases/download/v1.2.1/ClassPing-1.2.1-arm64-v8a-release.apk) | `13.85 MiB` | Most modern Android phones |
-| **`armeabi-v7a`** | [**Download APK**](https://github.com/sandeep0431/classping/releases/download/v1.2.1/ClassPing-1.2.1-armeabi-v7a-release.apk) | `9.76 MiB` | Older 32-bit ARM devices |
+| **`arm64-v8a`** *(Recommended)* | [**Download APK**](https://github.com/sandeep0431/classping/releases/download/v1.3.0/ClassPing-1.3.0-arm64-v8a-release.apk) | `13.87 MiB` | Most modern Android phones |
+| **`armeabi-v7a`** | [**Download APK**](https://github.com/sandeep0431/classping/releases/download/v1.3.0/ClassPing-1.3.0-armeabi-v7a-release.apk) | `9.78 MiB` | Older 32-bit ARM devices |
 
 > **First-time install note:** Because ClassPing is installed outside Google Play, Android 13+ may restrict *Display over other apps* behind **Restricted settings**. To unlock it: open **Phone Settings → Apps → ClassPing → ⋮ → Allow restricted settings**, then enable *Display over other apps*.
 >
-> **Upgrading from v1.0.14?** Install `v1.2.1` once from the links above (your timetable, attendance, and alarms are preserved). After that, ClassPing checks `sandeep0431/classping` automatically every 12 hours on app open.
+> **Upgrading from v1.0.14?** Install `v1.3.0` once from the links above (your timetable, attendance, and alarms are preserved). After that, ClassPing checks `sandeep0431/classping` automatically every 12 hours on app open.
 
 ---
 
@@ -45,6 +46,7 @@ Skip the source archives—download the APK directly for your device:
 - **Silent Class Reminders & Follow-Ups:** Uses a silent notification channel (no sound, no vibration) scheduled via `AlarmManager.setAlarmClock(...)`. Defaults to **5 minutes after class starts**, opens a direct full-screen prompt when permitted, and auto re-prompts up to **3× every 5 minutes** while attendance remains pending.
 - **Holiday Mode:** Quick *"Is today a holiday?"* banner on Home, extra holiday date picker in Settings, and a one-tap skip-all-today button on the prompt screen.
 - **Home-Screen Attendance Widget:** Resizable `4×3` native widget (Light & Dark mode) showing overall attendance %, target, refresh button, and a scrollable list of all subjects with progress bars and *Can miss / Attend next* margins.
+- **Past Attendance & Sample Templates:** Log past classes directly via **Attendance → History → `+`** (pick any subject, past date, and status) or tap **Save sample Excel template** inside **Timetable → Import**.
 - **Minimal Settings & Auto Update Checker:** Streamlined 5-section Settings (**Reminders**, **Permissions**, **Attendance & theme**, **Holidays**, **Backup & export**) plus a 12-hour throttled GitHub Releases check that displays an inline update banner on **Home**.
 
 ---
@@ -194,7 +196,7 @@ Headers are detected automatically (case-insensitive). Re-importing the same fil
 - **APK Optimization:** R8 code shrinking, resource shrinking, `en` resource filtering, and ABI splits (`arm64-v8a` / `armeabi-v7a`)
 
 ```bash
-# Run unit tests (32 tests across 11 suites)
+# Run unit tests (36 tests across 12 suites)
 ./gradlew testDebugUnitTest
 
 # Build debug APK

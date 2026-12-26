@@ -343,6 +343,29 @@ class BellSyncRepository(
         )
     }
 
+    suspend fun addManualAttendanceRecord(
+        subjectName: String,
+        occurrenceDate: String,
+        status: AttendanceStatus
+    ) = database.withTransaction {
+        val cleanName = subjectName.trim().take(120)
+        val cleanDate = occurrenceDate.trim().take(32)
+        if (cleanName.isBlank() || cleanDate.isBlank()) return@withTransaction
+        val subjectId = getOrCreateSubject(cleanName, null, null)
+        attendanceDao.insertIgnore(
+            AttendanceRecordEntity(
+                timetableClassId = null,
+                subjectId = subjectId,
+                subjectNameSnapshot = cleanName,
+                timeRangeSnapshot = "Manual entry",
+                occurrenceDate = cleanDate,
+                status = status,
+                respondedAtEpochMillis = if (status == AttendanceStatus.PENDING) null else System.currentTimeMillis(),
+                manuallyEdited = true
+            )
+        )
+    }
+
     suspend fun exportBackupJson(): String {
         val subjects = subjectDao.getAll()
         val subjectMap = subjects.associateBy { it.id }

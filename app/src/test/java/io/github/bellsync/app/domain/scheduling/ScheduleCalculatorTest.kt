@@ -57,4 +57,18 @@ class ScheduleCalculatorTest {
         assertEquals(LocalDate.of(2026, 12, 22), occurrence.occurrenceDate)
         assertEquals(ZonedDateTime.of(2026, 12, 22, 13, 5, 0, 0, zone), occurrence.triggerTime)
     }
+
+    @Test
+    fun skipsHolidayDatesWithoutWakingDevice() {
+        val now = ZonedDateTime.of(2026, 12, 22, 8, 0, 0, 0, zone)
+        val item = sampleClass(dayOfWeek = 2, startMinutes = 10 * 60, offsetMinutes = -5)
+
+        val occurrence = ScheduleCalculator.nextOccurrence(
+            item = item,
+            now = now,
+            holidayDates = setOf("2026-12-22", "2026-12-29")
+        )
+        assertEquals(LocalDate.of(2027, 1, 5), occurrence.occurrenceDate)
+        assertEquals(ZonedDateTime.of(2027, 1, 5, 10, 5, 0, 0, zone), occurrence.triggerTime)
+    }
 }
