@@ -81,7 +81,10 @@ object TimetableCsvParser {
             val startMin = TimeParser.parseSingleTime(startNormalized)
             val endMin = TimeParser.parseSingleTime(endNormalized)
 
-            if (subject.isBlank() || day == null || startMin == null || endMin == null || startMin >= endMin) {
+            if (subject.isBlank() ||
+                subject.equals("FREE", ignoreCase = true) ||
+                day == null || startMin == null || endMin == null || startMin >= endMin
+            ) {
                 skipped++
                 continue
             }

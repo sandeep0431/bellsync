@@ -2,8 +2,19 @@ package io.github.bellsync.app.data.backup
 
 import io.github.bellsync.app.domain.ocr.TimeParser
 import io.github.bellsync.app.domain.ocr.TimetableOcrParser
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 data class BellSyncBackup(
@@ -56,6 +67,27 @@ data class DaysScheduleTimetable(
     val daysSchedule: Map<String, List<DaysScheduleEntry>> = emptyMap()
 )
 
+object FlexibleStringListSerializer : KSerializer<List<String>> {
+    private val delegate = ListSerializer(String.serializer())
+    override val descriptor: SerialDescriptor = delegate.descriptor
+
+    override fun deserialize(decoder: Decoder): List<String> {
+        val jsonDecoder = decoder as? JsonDecoder ?: return delegate.deserialize(decoder)
+        return when (val element = jsonDecoder.decodeJsonElement()) {
+            is JsonNull -> emptyList()
+            is JsonPrimitive -> element.content.trim().takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: emptyList()
+            is JsonArray -> element.mapNotNull { item ->
+                runCatching { item.jsonPrimitive.content.trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+            }
+            else -> emptyList()
+        }
+    }
+
+    override fun serialize(encoder: Encoder, value: List<String>) {
+        delegate.serialize(encoder, value)
+    }
+}
+
 @Serializable
 data class DaysScheduleEntry(
     val start: String,
@@ -65,6 +97,7 @@ data class DaysScheduleEntry(
     val room: String? = null,
     val note: String? = null,
     @SerialName("details_as_shown")
+    @Serializable(with = FlexibleStringListSerializer::class)
     val detailsAsShown: List<String> = emptyList()
 )
 

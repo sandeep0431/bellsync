@@ -176,10 +176,16 @@ object XlsxWorkbookReader {
     }
 
     private fun parseXmlSecurely(bytes: ByteArray): Document {
+        // Explicit DTD/entity guard works consistently across both JVM Xerces and Android Harmony DOM.
+        val raw = bytes.toString(Charsets.UTF_8)
+        if (raw.contains("<!DOCTYPE", ignoreCase = true) || raw.contains("<!ENTITY", ignoreCase = true)) {
+            error("Unsafe XML DTD/entity declaration blocked in Excel file")
+        }
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = false
-            isExpandEntityReferences = false
-            isXIncludeAware = false
+            // Android's Harmony DOM throws UnsupportedOperationException on some setter calls; wrap safely.
+            runCatching { isExpandEntityReferences = false }
+            runCatching { isXIncludeAware = false }
             runCatching { setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
             runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
             runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }

@@ -107,20 +107,6 @@ fun TimetableScreen(
                 onImportImageUri(uri)
                 return@launch
             }
-            val headBytes = runCatching {
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    val buf = ByteArray(12)
-                    val read = stream.read(buf)
-                    if (read > 0) buf.copyOf(read) else ByteArray(0)
-                }
-            }.getOrNull() ?: ByteArray(0)
-
-            if (isImageMagicBytes(headBytes)) {
-                snackbarHostState.showSnackbar("Image detected — analyzing timetable…")
-                onImportImageUri(uri)
-                return@launch
-            }
-
             val readResult = runCatching {
                 context.contentResolver.openInputStream(uri)?.use { stream ->
                     XlsxWorkbookReader.readBoundedBytes(stream, XlsxWorkbookReader.MAX_RAW_BYTES)
@@ -130,6 +116,11 @@ fun TimetableScreen(
                 onSuccess = { bytes ->
                     if (bytes == null || bytes.isEmpty()) {
                         snackbarHostState.showSnackbar("Selected file is empty")
+                        return@fold
+                    }
+                    if (isImageMagicBytes(bytes)) {
+                        snackbarHostState.showSnackbar("Image detected — analyzing timetable…")
+                        onImportImageUri(uri)
                         return@fold
                     }
                     onImportFileBytes(bytes) { result ->
