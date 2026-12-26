@@ -71,6 +71,9 @@ fun HomeScreen(
     remindersEnabled: Boolean,
     isTodayHoliday: Boolean = false,
     showHolidayPrompt: Boolean = false,
+    availableUpdate: io.github.bellsync.app.platform.update.AvailableUpdate? = null,
+    onDownloadUpdate: (String) -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
     onMarkTodayHoliday: (Boolean) -> Unit = {},
     onConfirmRegularDay: () -> Unit = {},
     onMarkAttendance: (TimetableClassItem, AttendanceStatus) -> Unit = { _, _ -> },
@@ -216,6 +219,56 @@ fun HomeScreen(
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground
             )
+        }
+
+        // B1. GitHub release update banner
+        if (availableUpdate != null) {
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "New version available: v${availableUpdate.latestVersion}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        if (availableUpdate.releaseNotes.isNotBlank()) {
+                            Text(
+                                text = availableUpdate.releaseNotes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 3
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            PrimaryButton(
+                                text = "Download",
+                                onClick = { onDownloadUpdate(availableUpdate.downloadUrl) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedButton(
+                                onClick = onDismissUpdate,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = BellSyncDimens.ButtonHeight),
+                                shape = CircleShape
+                            ) {
+                                Text("Later")
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // B2. Holiday check / status

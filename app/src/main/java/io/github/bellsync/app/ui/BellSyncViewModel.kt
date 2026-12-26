@@ -65,6 +65,60 @@ class BellSyncViewModel(application: Application) : AndroidViewModel(application
     private val _ocrState = MutableStateFlow(OcrUiState())
     val ocrState: StateFlow<OcrUiState> = _ocrState.asStateFlow()
 
+    private val _availableUpdate = MutableStateFlow<io.github.bellsync.app.platform.update.AvailableUpdate?>(null)
+    val availableUpdate: StateFlow<io.github.bellsync.app.platform.update.AvailableUpdate?> =
+        _availableUpdate.asStateFlow()
+
+    init {
+        checkForUpdateIfDue()
+    }
+
+    private fun checkForUpdateIfDue() {
+        viewModelScope.launch {
+            val prefs = preferences.preferencesFlow.first()
+            val now = System.currentTimeMillis()
+            val twelveHoursMillis = 12L * 60L * 60L * 1000L
+            if (now - prefs.lastUpdateCheckEpochMillis < twelveHoursMillis) return@launch
+            preferences.setLastUpdateCheckEpochMillis(now)
+
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                io.github.bellsync.app.platform.update.AppUpdateChecker.checkForUpdate(
+                    io.github.bellsync.app.BuildConfig.VERSION_NAME
+                )
+            }
+            result.getOrNull()?.let { update ->
+                if (update.latestVersion != prefs.dismissedUpdateVersion) {
+                    _availableUpdate.value = update
+                }
+            }
+        }
+    }
+
+    fun checkForUpdateManually(
+        onResult: (Result<io.github.bellsync.app.platform.update.AvailableUpdate?>) -> Unit
+    ) {
+        viewModelScope.launch {
+            preferences.setLastUpdateCheckEpochMillis(System.currentTimeMillis())
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                io.github.bellsync.app.platform.update.AppUpdateChecker.checkForUpdate(
+                    io.github.bellsync.app.BuildConfig.VERSION_NAME
+                )
+            }
+            result.getOrNull()?.let { update ->
+                _availableUpdate.value = update
+            }
+            onResult(result)
+        }
+    }
+
+    fun dismissAvailableUpdate() {
+        val current = _availableUpdate.value ?: return
+        _availableUpdate.value = null
+        viewModelScope.launch {
+            preferences.setDismissedUpdateVersion(current.latestVersion)
+        }
+    }
+
     fun completeOnboarding() {
         viewModelScope.launch {
             preferences.setOnboardingCompleted(true)

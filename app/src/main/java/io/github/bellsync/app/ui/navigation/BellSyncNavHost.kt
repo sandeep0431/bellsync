@@ -69,6 +69,20 @@ fun BellSyncAppScaffold(
     val overallCounts by viewModel.overallCounts.collectAsStateWithLifecycle()
     val subjectSummaries by viewModel.subjectSummaries.collectAsStateWithLifecycle()
     val ocrState by viewModel.ocrState.collectAsStateWithLifecycle()
+    val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    val openSafeUpdateUrl: (String) -> Unit = { url ->
+        if (io.github.bellsync.app.platform.update.AppUpdateChecker.isAllowedDownloadUrl(url) ||
+            io.github.bellsync.app.platform.update.AppUpdateChecker.isAllowedReleasePageUrl(url)
+        ) {
+            runCatching {
+                context.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                )
+            }
+        }
+    }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -171,6 +185,9 @@ fun BellSyncAppScaffold(
                     remindersEnabled = preferences.remindersEnabled,
                     isTodayHoliday = isTodayHoliday,
                     showHolidayPrompt = showHolidayPrompt,
+                    availableUpdate = availableUpdate,
+                    onDownloadUpdate = openSafeUpdateUrl,
+                    onDismissUpdate = viewModel::dismissAvailableUpdate,
                     onMarkTodayHoliday = { isHoliday ->
                         viewModel.setHolidayForDate(todayIso, isHoliday)
                     },
@@ -341,6 +358,8 @@ fun BellSyncAppScaffold(
                     onImportTimetableFile = viewModel::importTimetableFile,
                     onFetchPresets = viewModel::fetchOnlinePresets,
                     onImportPreset = viewModel::importOnlinePreset,
+                    onCheckForUpdate = viewModel::checkForUpdateManually,
+                    onDownloadUpdate = openSafeUpdateUrl,
                     onDeleteAllData = viewModel::deleteAllData,
                     onOpenAbout = { navController.navigate(BellSyncRoutes.ABOUT) }
                 )

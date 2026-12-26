@@ -90,6 +90,8 @@ fun SettingsScreen(
     onImportTimetableFile: (String, (Result<io.github.bellsync.app.data.repository.TimetableImportResult>) -> Unit) -> Unit,
     onFetchPresets: ((Result<List<io.github.bellsync.app.platform.preset.TimetablePreset>>) -> Unit) -> Unit,
     onImportPreset: (io.github.bellsync.app.platform.preset.TimetablePreset, (Result<io.github.bellsync.app.data.repository.TimetableImportResult>) -> Unit) -> Unit,
+    onCheckForUpdate: ((Result<io.github.bellsync.app.platform.update.AvailableUpdate?>) -> Unit) -> Unit,
+    onDownloadUpdate: (String) -> Unit,
     onDeleteAllData: (() -> Unit) -> Unit,
     onOpenAbout: () -> Unit
 ) {
@@ -677,6 +679,47 @@ fun SettingsScreen(
                             )
                         }
                     }
+                }
+            }
+
+            item {
+                var isCheckingUpdate by remember { mutableStateOf(false) }
+                OutlinedButton(
+                    onClick = {
+                        if (isCheckingUpdate) return@OutlinedButton
+                        isCheckingUpdate = true
+                        onCheckForUpdate { result ->
+                            isCheckingUpdate = false
+                            scope.launch {
+                                result.fold(
+                                    onSuccess = { update ->
+                                        if (update == null) {
+                                            snackbarHostState.showSnackbar(
+                                                "You're on the latest version (v${io.github.bellsync.app.BuildConfig.VERSION_NAME})"
+                                            )
+                                        } else {
+                                            snackbarHostState.showSnackbar("Update v${update.latestVersion} available — opening download")
+                                            onDownloadUpdate(update.downloadUrl)
+                                        }
+                                    },
+                                    onFailure = { err ->
+                                        snackbarHostState.showSnackbar(
+                                            err.localizedMessage ?: "Could not check for updates (check internet)"
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 44.dp),
+                    shape = CircleShape
+                ) {
+                    Text(
+                        if (isCheckingUpdate) "Checking for updates…"
+                        else "Check for updates (v${io.github.bellsync.app.BuildConfig.VERSION_NAME})"
+                    )
                 }
             }
 

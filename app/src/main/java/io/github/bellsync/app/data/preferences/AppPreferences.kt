@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -29,7 +30,9 @@ data class UserPreferences(
     val targetAttendancePercent: Int = 75,
     val onboardingCompleted: Boolean = false,
     val holidayDates: Set<String> = emptySet(),
-    val lastHolidayPromptDate: String? = null
+    val lastHolidayPromptDate: String? = null,
+    val lastUpdateCheckEpochMillis: Long = 0L,
+    val dismissedUpdateVersion: String? = null
 )
 
 class AppPreferences(private val context: Context) {
@@ -44,6 +47,8 @@ class AppPreferences(private val context: Context) {
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val HOLIDAY_DATES = stringSetPreferencesKey("holiday_dates")
         val LAST_HOLIDAY_PROMPT_DATE = stringPreferencesKey("last_holiday_prompt_date")
+        val LAST_UPDATE_CHECK_EPOCH = longPreferencesKey("last_update_check_epoch")
+        val DISMISSED_UPDATE_VERSION = stringPreferencesKey("dismissed_update_version")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -58,7 +63,9 @@ class AppPreferences(private val context: Context) {
             targetAttendancePercent = (prefs[Keys.TARGET_ATTENDANCE_PERCENT] ?: 75).coerceIn(1, 100),
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             holidayDates = prefs[Keys.HOLIDAY_DATES] ?: emptySet(),
-            lastHolidayPromptDate = prefs[Keys.LAST_HOLIDAY_PROMPT_DATE]
+            lastHolidayPromptDate = prefs[Keys.LAST_HOLIDAY_PROMPT_DATE],
+            lastUpdateCheckEpochMillis = prefs[Keys.LAST_UPDATE_CHECK_EPOCH] ?: 0L,
+            dismissedUpdateVersion = prefs[Keys.DISMISSED_UPDATE_VERSION]
         )
     }
 
@@ -100,6 +107,17 @@ class AppPreferences(private val context: Context) {
 
     suspend fun markHolidayPromptAnswered(isoDate: String) {
         context.dataStore.edit { it[Keys.LAST_HOLIDAY_PROMPT_DATE] = isoDate }
+    }
+
+    suspend fun setLastUpdateCheckEpochMillis(epochMillis: Long) {
+        context.dataStore.edit { it[Keys.LAST_UPDATE_CHECK_EPOCH] = epochMillis }
+    }
+
+    suspend fun setDismissedUpdateVersion(version: String?) {
+        context.dataStore.edit { prefs ->
+            if (version == null) prefs.remove(Keys.DISMISSED_UPDATE_VERSION)
+            else prefs[Keys.DISMISSED_UPDATE_VERSION] = version
+        }
     }
 
     suspend fun resetAll() {
