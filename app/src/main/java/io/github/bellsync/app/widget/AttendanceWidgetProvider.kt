@@ -41,7 +41,22 @@ class AttendanceWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == ACTION_REFRESH) {
-            refreshAll(context)
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val component = ComponentName(context, AttendanceWidgetProvider::class.java)
+            val ids = appWidgetManager.getAppWidgetIds(component)
+            if (ids.isEmpty()) return
+
+            @Suppress("DEPRECATION")
+            appWidgetManager.notifyAppWidgetViewDataChanged(ids, R.id.widget_subject_list)
+
+            val pendingResult = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    updateWidgets(context, appWidgetManager, ids)
+                } finally {
+                    pendingResult.finish()
+                }
+            }
         }
     }
 

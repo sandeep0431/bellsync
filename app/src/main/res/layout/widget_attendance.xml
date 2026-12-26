@@ -52,7 +52,7 @@
             android:id="@+id/widget_refresh_btn"
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@android:color/transparent"
             android:contentDescription="Refresh attendance widget"
             android:padding="6dp"
             android:src="@drawable/ic_widget_refresh" />
