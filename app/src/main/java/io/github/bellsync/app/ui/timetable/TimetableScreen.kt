@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -28,7 +29,10 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,8 +41,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,12 +66,16 @@ fun TimetableScreen(
     onDuplicateClass: (TimetableClassItem) -> Unit,
     onToggleEnabled: (Long, Boolean) -> Unit,
     onDeleteClass: (Long) -> Unit,
+    onDeleteAllData: (() -> Unit) -> Unit = {},
     onScanTimetable: () -> Unit
 ) {
     val todayDayOfWeek = remember { LocalDate.now().dayOfWeek.value }
     var selectedDay by rememberSaveable { mutableIntStateOf(todayDayOfWeek) }
     var menuForClassId by remember { mutableStateOf<Long?>(null) }
     var pendingDeleteClass by remember { mutableStateOf<TimetableClassItem?>(null) }
+    var deleteAllStep by remember { mutableIntStateOf(0) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     val dayClasses = remember(timetableClasses, selectedDay) {
         timetableClasses
@@ -86,10 +96,20 @@ fun TimetableScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             BellSyncTopBar(
                 title = "Timetable",
                 actions = {
+                    if (timetableClasses.isNotEmpty()) {
+                        IconButton(onClick = { deleteAllStep = 1 }) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = "Delete local data",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                     IconButton(onClick = onScanTimetable) {
                         Icon(
                             imageVector = Icons.Outlined.DocumentScanner,
@@ -235,6 +255,31 @@ fun TimetableScreen(
                             }
                         )
                     }
+
+                    if (timetableClasses.isNotEmpty()) {
+                        item {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            OutlinedButton(
+                                onClick = { deleteAllStep = 1 },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = CircleShape,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text(
+                                    text = "Delete local data",
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -261,6 +306,55 @@ fun TimetableScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteClass = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (deleteAllStep == 1) {
+        AlertDialog(
+            onDismissRequest = { deleteAllStep = 0 },
+            title = { Text("Delete all local data?") },
+            text = {
+                Text("This will remove all subjects, timetable classes, and attendance history from this device.")
+            },
+            confirmButton = {
+                TextButton(onClick = { deleteAllStep = 2 }) {
+                    Text("Continue", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteAllStep = 0 }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (deleteAllStep == 2) {
+        AlertDialog(
+            onDismissRequest = { deleteAllStep = 0 },
+            title = { Text("Are you sure you want to delete?") },
+            text = {
+                Text("This action cannot be undone. All local data and scheduled alarms will be permanently deleted.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleteAllStep = 0
+                        onDeleteAllData {
+                            scope.launch {
+                                snackbarHostState.showSnackbar("All local data deleted")
+                            }
+                        }
+                    }
+                ) {
+                    Text("Yes, delete all", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteAllStep = 0 }) {
                     Text("Cancel")
                 }
             }

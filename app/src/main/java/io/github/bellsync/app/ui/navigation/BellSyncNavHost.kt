@@ -182,6 +182,7 @@ fun BellSyncAppScaffold(viewModel: BellSyncViewModel) {
                     onDuplicateClass = viewModel::duplicateClass,
                     onToggleEnabled = viewModel::setClassEnabled,
                     onDeleteClass = viewModel::deleteClass,
+                    onDeleteAllData = viewModel::deleteAllData,
                     onScanTimetable = { navController.navigate(BellSyncRoutes.OCR_IMPORT) }
                 )
             }
